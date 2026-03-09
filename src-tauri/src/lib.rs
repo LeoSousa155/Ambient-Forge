@@ -62,6 +62,11 @@ fn play_test_sound(state: State<AppState>) -> Result<(), String> {
     manager.play_audio("test.mp3", AudioChannel::Sfx).map_err(|e| format!("{:?}", e))
 }
 
+#[tauri::command]
+fn check_path_exists(path: String) -> bool {
+    std::path::Path::new(&path).exists()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let audio_manager = AudioManager::new().expect("Failed to initialize AudioManager");
@@ -72,12 +77,15 @@ pub fn run() {
     tauri::Builder::default()
         .manage(app_state)
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
         .invoke_handler(tauri::generate_handler![
             play_audio,
             pause_audio,
             stop_audio,
             set_volume,
-            play_test_sound
+            play_test_sound,
+            check_path_exists
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
