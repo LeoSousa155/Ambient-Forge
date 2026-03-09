@@ -1,24 +1,84 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-
+use std::sync::Mutex;
+use tauri::State;
 mod audio_manager;
-use audio_manager::{AudioState, play_test_sound};
 
+use audio_manager::{AudioChannel, AudioManager};
+
+pub struct AppState {
+    audio_manager: Mutex<AudioManager>,
+}
 
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
+fn play_audio(state: State<AppState>, path: String, channel: String) -> Result<(), String> {
+    let mut manager = state.audio_manager.lock().unwrap();
+    let audio_channel = match channel.as_str() {
+        "music" => AudioChannel::Music,
+        "ambience" => AudioChannel::Ambience,
+        "sfx" => AudioChannel::Sfx,
+        _ => return Err("Invalid channel".to_string()),
+    };
+    manager.play_audio(&path, audio_channel).map_err(|e| format!("{:?}", e))
+}
+
+#[tauri::command]
+fn pause_audio(state: State<AppState>, path: String, channel: String) {
+    let manager = state.audio_manager.lock().unwrap();
+    let audio_channel = match channel.as_str() {
+        "music" => AudioChannel::Music,
+        "ambience" => AudioChannel::Ambience,
+        "sfx" => AudioChannel::Sfx,
+        _ => return,
+    };
+    manager.pause_audio(&path, audio_channel);
+}
+
+#[tauri::command]
+fn stop_audio(state: State<AppState>, path: String, mut channel: String) {
+    let mut manager = state.audio_manager.lock().unwrap();
+    let audio_channel = match channel.as_str() {
+        "music" => AudioChannel::Music,
+        "ambience" => AudioChannel::Ambience,
+        "sfx" => AudioChannel::Sfx,
+        _ => return,
+    };
+    manager.stop_audio(&path, audio_channel);
+}
+
+#[tauri::command]
+fn set_volume(state: State<AppState>, path: String, channel: String, volume: f32) {
+    let manager = state.audio_manager.lock().unwrap();
+    let audio_channel = match channel.as_str() {
+        "music" => AudioChannel::Music,
+        "ambience" => AudioChannel::Ambience,
+        "sfx" => AudioChannel::Sfx,
+        _ => return,
+    };
+    manager.set_volume(&path, audio_channel, volume);
+}
+
+#[tauri::command]
+fn play_test_sound(state: State<AppState>) -> Result<(), String> {
+    let mut manager = state.audio_manager.lock().unwrap();
+    manager.play_audio("test.mp3", AudioChannel::Sfx).map_err(|e| format!("{:?}", e))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // inicializa o estado de audio
-    let audio_state = AudioState::new();
+    let audio_manager = AudioManager::new().expect("Failed to initialize AudioManager");
+    let app_state = AppState {
+        audio_manager: Mutex::new(audio_manager),
+    };
 
-    // inicializa o aplicativo
     tauri::Builder::default()
-        .manage(audio_state)
+        .manage(app_state)
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet, play_test_sound])
+        .invoke_handler(tauri::generate_handler![
+            play_audio,
+            pause_audio,
+            stop_audio,
+            set_volume,
+            play_test_sound
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
