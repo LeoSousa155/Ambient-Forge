@@ -2,7 +2,10 @@
     import { invoke } from "@tauri-apps/api/core";
     import { open } from "@tauri-apps/plugin-dialog";
     import { Store } from "@tauri-apps/plugin-store";
-    import { onMount } from "svelte";
+    import { onMount, onDestroy } from "svelte";
+
+    import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
+    import MusicEditor from "$lib/components/MusicEditor.svelte";
 
     interface Track {
         id: string;
@@ -15,11 +18,28 @@
         loop?: boolean;
         fade?: number;
         delay?: number;
+        tags: string[];
     }
 
     let tracks = $state<Track[]>([]);
     let currentChannel = $state<"music" | "ambience" | "sfx">("music");
     let store = $state<Store | null>(null);
+    let searchQuery = $state("");
+
+    // View States
+    let currentView = $state<"list" | "edit">("list");
+    let editingTrackId = $state<string | null>(null);
+
+    const editingTrack = $derived(tracks.find((t) => t.id === editingTrackId));
+
+    let deleteModalShow = $state(false);
+    let deleteTrackId = $state<string | null>(null);
+
+    const filteredTracks = $derived(
+        tracks.filter((t) =>
+            t.name.toLowerCase().includes(searchQuery.toLowerCase()),
+        ),
+    );
 
     async function verifyTracks() {
         if (tracks.length === 0) return;
@@ -42,12 +62,65 @@
             });
             const savedTracks = await store.get<Track[]>("tracks");
             if (savedTracks) {
-                tracks = savedTracks.map((t) => ({ ...t, playing: false }));
+                tracks = savedTracks.map((t) => ({
+                    ...t,
+                    playing: false,
+                    tags: t.tags || [],
+                }));
                 await verifyTracks();
             }
         } catch (e) {
             console.error("Failed to load store:", e);
         }
+    });
+
+    onDestroy(async () => {
+        // Stop only playing tracks from library during transitions
+        const activeTracks = tracks.filter((t) => t.playing);
+        for (const track of activeTracks) {
+            await invoke("stop_audio", {
+                path: track.path,
+                channel: track.channel,
+            });
+        }
+    });
+
+    // Periodic sync of library play states
+    $effect(() => {
+        const interval = setInterval(
+            async () => {
+                const updated = [...tracks];
+                let changed = false;
+
+                for (let i = 0; i < updated.length; i++) {
+                    const track = updated[i];
+                    try {
+                        const status = await invoke<any>("get_track_status", {
+                            path: track.path,
+                            channel: track.channel,
+                        });
+                        if (status && status.is_playing !== track.playing) {
+                            updated[i] = {
+                                ...track,
+                                playing: status.is_playing,
+                            };
+                            changed = true;
+                        }
+                    } catch (e) {
+                        if (track.playing) {
+                            updated[i] = { ...track, playing: false };
+                            changed = true;
+                        }
+                    }
+                }
+
+                if (changed) {
+                    tracks = updated;
+                }
+            },
+            tracks.some((t) => t.playing) ? 100 : 800,
+        );
+        return () => clearInterval(interval);
     });
 
     async function addMusic() {
@@ -68,6 +141,7 @@
                         volume: 1.0,
                         channel: currentChannel,
                         exists: true,
+                        tags: [],
                     });
                 }
             }
@@ -103,90 +177,87 @@
         if (store) store.set("tracks", tracks);
     }
 
-    async function removeTrack(id: string) {
-        tracks = tracks.filter((t) => t.id !== id);
+    function requestRemoveTrack(id: string) {
+        deleteTrackId = id;
+        deleteModalShow = true;
+    }
+
+    async function confirmRemove() {
+        if (deleteTrackId) {
+            tracks = tracks.filter((t) => t.id !== deleteTrackId);
+            if (store) store.set("tracks", tracks);
+            if (editingTrackId === deleteTrackId) {
+                currentView = "list";
+                editingTrackId = null;
+            }
+        }
+        deleteModalShow = false;
+        deleteTrackId = null;
+    }
+
+    async function openEditor(id: string) {
+        // Stop any library playback before switching to detail view
+        for (const t of tracks) {
+            if (t.playing) {
+                await invoke("stop_audio", {
+                    path: t.path,
+                    channel: t.channel,
+                });
+                t.playing = false;
+            }
+        }
+        tracks = [...tracks];
+        editingTrackId = id;
+        currentView = "edit";
+    }
+
+    function closeEditor() {
+        // Ensure the track we were editing is marked as not playing when returning
+        if (editingTrackId) {
+            const track = tracks.find((t) => t.id === editingTrackId);
+            if (track) {
+                track.playing = false;
+                tracks = [...tracks];
+            }
+        }
+        currentView = "list";
+        editingTrackId = null;
+    }
+
+    function saveTrack() {
         if (store) store.set("tracks", tracks);
     }
 </script>
 
 <div class="p-10 space-y-12 bg-transparent pb-20 max-w-6xl mx-auto">
-    <header
-        class="flex items-end justify-between border-b border-[var(--ui-light)] pb-10"
-    >
-        <div>
-            <h1 class="text-4xl font-black text-white tracking-tight">
-                Biblioteca de <span class="text-[var(--music-color)]"
-                    >Músicas</span
-                >
-            </h1>
-            <p
-                class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
-            >
-                Importe e gerencie seus arquivos de áudio
-            </p>
-        </div>
-
-        <button
-            onclick={addMusic}
-            class="bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg shadow-[var(--music-color)]/10 flex items-center gap-2"
+    {#if currentView === "list"}
+        <header
+            class="flex flex-col md:flex-row md:items-end justify-between border-b border-[var(--ui-light)] pb-10 gap-8"
         >
-            Adicionar Arquivos
-        </button>
-    </header>
-
-    <section class="grid gap-3">
-        {#each tracks as track (track.id)}
-            <div
-                class="flex items-center gap-6 bg-[var(--ui-mid)] border border-[var(--ui-light)] p-4 rounded-2xl group transition-all duration-300 hover:border-[var(--ui-light)]/80"
-            >
-                <button
-                    onclick={() => togglePlay(track)}
-                    class="w-12 h-12 flex items-center justify-center rounded-xl transition-all active:scale-90 flex-shrink-0"
-                    style="background-color: {track.playing
-                        ? '#ffffff'
-                        : 'var(--ui-light)'}; color: {track.playing
-                        ? 'var(--ui-dark)'
-                        : 'var(--text-dim)'};"
-                >
-                    {#if track.playing}
-                        <svg
-                            fill="currentColor"
-                            class="w-5 h-5"
-                            viewBox="0 0 24 24"
-                            ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
-                            ></path></svg
+            <div class="space-y-6 flex-1">
+                <div>
+                    <h1 class="text-4xl font-black text-white tracking-tight">
+                        Biblioteca de <span class="text-[var(--music-color)]"
+                            >Músicas</span
                         >
-                    {:else}
-                        <svg
-                            fill="currentColor"
-                            class="w-5 h-5 translate-x-0.5"
-                            viewBox="0 0 24 24"
-                            ><path d="M8 5v14l11-7z"></path></svg
-                        >
-                    {/if}
-                </button>
-
-                <div class="flex-grow min-w-0">
-                    <input
-                        type="text"
-                        bind:value={track.name}
-                        onchange={() => store?.set("tracks", tracks)}
-                        class="bg-transparent border-none text-zinc-100 font-bold text-lg focus:ring-1 focus:ring-[var(--music-color)]/30 rounded px-1 -ml-1 transition-all outline-none w-full"
-                    />
+                    </h1>
                     <p
-                        class="text-[10px] text-[var(--text-dim)] truncate mt-1 opacity-70"
+                        class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
                     >
-                        {track.path}
+                        Importe e gerencie seus arquivos de áudio
                     </p>
                 </div>
 
-                <button
-                    onclick={() => removeTrack(track.id)}
-                    class="p-3 text-[var(--text-dim)] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
-                    title="Remover música"
-                >
+                <!-- Search Bar -->
+                <div class="relative max-w-md group">
+                    <input
+                        type="text"
+                        bind:value={searchQuery}
+                        placeholder="Procurar músicas..."
+                        class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-white placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
+                    />
                     <svg
-                        class="w-5 h-5"
+                        class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-dim)] group-focus-within:text-[var(--music-color)] transition-colors"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -194,32 +265,190 @@
                             stroke-linecap="round"
                             stroke-linejoin="round"
                             stroke-width="2"
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                         ></path></svg
                     >
-                </button>
+                    {#if searchQuery}
+                        <button
+                            onclick={() => (searchQuery = "")}
+                            class="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-dim)] hover:text-white transition-colors"
+                            aria-label="Limpar busca"
+                            title="Limpar busca"
+                        >
+                            <svg
+                                class="w-4 h-4"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                                ></path>
+                            </svg>
+                        </button>
+                    {/if}
+                </div>
             </div>
-        {/each}
 
-        {#if tracks.length === 0}
-            <div
-                class="py-40 flex flex-col items-center justify-center border-2 border-dashed border-[var(--ui-light)] rounded-3xl opacity-20"
+            <button
+                onclick={addMusic}
+                class="bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg shadow-[var(--music-color)]/10 flex items-center gap-2 whitespace-nowrap"
             >
                 <svg
-                    class="w-20 h-20 mb-6 text-[var(--text-dim)]"
+                    class="w-4 h-4"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
-                    ><path
-                        d="M9 19V6l12-3v13M9 19c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zM21 16c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z"
-                    ></path></svg
                 >
-                <p
-                    class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]"
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="3"
+                        d="M12 4v16m8-8H4"
+                    ></path>
+                </svg>
+                Adicionar Arquivos
+            </button>
+        </header>
+
+        <section class="grid gap-3">
+            {#each filteredTracks as track (track.id)}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div
+                    onclick={() => openEditor(track.id)}
+                    class="flex items-center gap-6 bg-[var(--ui-mid)] border border-[var(--ui-light)] p-4 rounded-2xl group transition-all duration-300 hover:border-[var(--music-color)]/30 cursor-pointer"
                 >
-                    Nenhuma música adicionada
-                </p>
-            </div>
-        {/if}
-    </section>
+                    <button
+                        onclick={(e) => {
+                            e.stopPropagation();
+                            togglePlay(track);
+                        }}
+                        class="w-12 h-12 flex items-center justify-center rounded-xl transition-all active:scale-90 flex-shrink-0"
+                        aria-label={track.playing ? "Pausar" : "Reproduzir"}
+                        title={track.playing ? "Pausar" : "Reproduzir"}
+                        style="background-color: {track.playing
+                            ? '#ffffff'
+                            : 'var(--ui-light)'}; color: {track.playing
+                            ? 'var(--ui-dark)'
+                            : 'var(--text-dim)'};"
+                    >
+                        {#if track.playing}
+                            <svg
+                                fill="currentColor"
+                                class="w-5 h-5"
+                                viewBox="0 0 24 24"
+                                ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
+                                ></path></svg
+                            >
+                        {:else}
+                            <svg
+                                fill="currentColor"
+                                class="w-5 h-5 translate-x-0.5"
+                                viewBox="0 0 24 24"
+                                ><path d="M8 5v14l11-7z"></path></svg
+                            >
+                        {/if}
+                    </button>
+
+                    <div class="flex-grow min-w-0">
+                        <div class="flex items-center gap-3">
+                            <h3
+                                class="text-zinc-100 font-bold text-lg group-hover:text-[var(--music-color)] transition-colors"
+                            >
+                                {track.name}
+                            </h3>
+
+                            <div class="flex gap-1">
+                                {#if track.tags.includes("music") || track.tags.length === 0}
+                                    <div
+                                        class="w-1.5 h-1.5 rounded-full bg-[var(--music-color)]"
+                                        title="Pode ser usado em Música"
+                                    ></div>
+                                {/if}
+                                {#if track.tags.includes("ambience") || track.tags.length === 0}
+                                    <div
+                                        class="w-1.5 h-1.5 rounded-full bg-[var(--ambient-color)]"
+                                        title="Pode ser usado em Ambiência"
+                                    ></div>
+                                {/if}
+                                {#if track.tags.includes("sfx") || track.tags.length === 0}
+                                    <div
+                                        class="w-1.5 h-1.5 rounded-full bg-[var(--sfx-color)]"
+                                        title="Pode ser usado em SFX"
+                                    ></div>
+                                {/if}
+                            </div>
+                        </div>
+                        <p
+                            class="text-[10px] text-[var(--text-dim)] truncate mt-1 opacity-70"
+                        >
+                            {track.path}
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                requestRemoveTrack(track.id);
+                            }}
+                            class="p-3 text-[var(--text-dim)] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Remover música"
+                        >
+                            <svg
+                                class="w-5 h-5"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                ><path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                ></path></svg
+                            >
+                        </button>
+                    </div>
+                </div>
+            {/each}
+
+            {#if filteredTracks.length === 0}
+                <div
+                    class="py-40 flex flex-col items-center justify-center border-2 border-dashed border-[var(--ui-light)] rounded-3xl opacity-20"
+                >
+                    <svg
+                        class="w-20 h-20 mb-6 text-[var(--text-dim)]"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        ><path
+                            d="M9 19V6l12-3v13M9 19c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zM21 16c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z"
+                        ></path></svg
+                    >
+                    <p
+                        class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]"
+                    >
+                        {searchQuery
+                            ? "Nenhuma música encontrada"
+                            : "Nenhuma música adicionada"}
+                    </p>
+                </div>
+            {/if}
+        </section>
+    {:else if editingTrack}
+        <MusicEditor
+            track={editingTrack}
+            onClose={closeEditor}
+            onSave={saveTrack}
+            onRemove={requestRemoveTrack}
+        />
+    {/if}
 </div>
+
+<ConfirmationModal
+    show={deleteModalShow}
+    title="Remover Música?"
+    message="Esta ação não pode ser desfeita. A música será removida da sua biblioteca, mas o ficheiro original permanecerá no seu computador."
+    onConfirm={confirmRemove}
+    onCancel={() => (deleteModalShow = false)}
+/>

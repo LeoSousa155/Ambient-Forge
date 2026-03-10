@@ -38,6 +38,7 @@
 
   let store = $state<Store | null>(null);
   let scenariosStore = $state<Store | null>(null);
+  let sessionStore = $state<Store | null>(null);
 
   onMount(async () => {
     try {
@@ -56,11 +57,64 @@
       const savedScenarios = await scenariosStore.get<Scenario[]>("scenarios");
       if (savedScenarios) scenarios = savedScenarios;
 
+      sessionStore = await Store.load("session.json", {
+        autoSave: true,
+        defaults: { selectedScenarioId: null },
+      });
+      const lastScenarioId = await sessionStore.get<string | null>(
+        "selectedScenarioId",
+      );
+      if (lastScenarioId) {
+        selectedScenarioId = lastScenarioId;
+        const scenario = scenarios.find((s) => s.id === lastScenarioId);
+        if (scenario) {
+          handleScenarioSelect(lastScenarioId);
+        }
+      }
+
+      // Initial sync of track play states from backend (useful after page return)
+      await syncTrackStatuses();
+
       // Sync initial Master volume to backend
       await invoke("set_master_volume", { volume: globalMaster });
     } catch (e) {
       console.error("Failed to load stores:", e);
     }
+  });
+
+  async function syncTrackStatuses() {
+    if (tracks.length === 0) return;
+    const updated = [...tracks];
+    let changed = false;
+
+    for (let i = 0; i < updated.length; i++) {
+      const track = updated[i];
+      // Only check tracks that have a channel (active in some scenario)
+      if (!track.channel) continue;
+
+      try {
+        const status = await invoke<any>("get_track_status", {
+          path: track.path,
+          channel: track.channel,
+        });
+        if (status && status.is_playing !== track.playing) {
+          updated[i] = { ...track, playing: status.is_playing };
+          changed = true;
+        }
+      } catch (e) {
+        // Ignored
+      }
+    }
+
+    if (changed) {
+      tracks = updated;
+    }
+  }
+
+  // Periodic sync of global state
+  $effect(() => {
+    const interval = setInterval(syncTrackStatuses, 1500);
+    return () => clearInterval(interval);
   });
 
   function updateTrack(updatedTrack: Track) {
@@ -71,6 +125,8 @@
     if (selectedScenarioId === id) return;
 
     selectedScenarioId = id;
+    sessionStore?.set("selectedScenarioId", id);
+
     const scenario = scenarios.find((s) => s.id === id);
     if (!scenario) return;
 
@@ -82,6 +138,16 @@
 
       return { ...t, channel };
     });
+
+    // Warm up the audio engine with scenario tracks to enable immediate seeking
+    const activeOnes = tracks.filter((t) => t.channel);
+    for (const t of activeOnes) {
+      if (t.path && t.channel) {
+        invoke("load_audio", { path: t.path, channel: t.channel }).catch(
+          () => {},
+        );
+      }
+    }
   }
 
   // Active tracks based on selected scenario IDs
@@ -132,7 +198,11 @@
 
 <div class="flex h-full bg-[var(--ui-dark)] overflow-hidden">
   <!-- Scenario Selector (Left) -->
-  <ScenarioSelector {scenarios} onSelect={handleScenarioSelect} />
+  <ScenarioSelector
+    {scenarios}
+    activeId={selectedScenarioId}
+    onSelect={handleScenarioSelect}
+  />
 
   <!-- Layer Mixer (Center) -->
   <div class="flex-1 flex flex-col overflow-hidden">

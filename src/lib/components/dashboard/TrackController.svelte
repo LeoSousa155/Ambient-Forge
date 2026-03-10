@@ -22,42 +22,53 @@
 
     let position = $state(0);
     let duration = $state(0);
+    let isDragging = $state(false);
+    let lastSeekTime = $state(0);
 
     $effect(() => {
-        const interval = setInterval(async () => {
-            if (!track.path) return;
-            try {
-                const status: any = await invoke("get_track_status", {
-                    path: track.path,
-                    channel: track.channel,
-                });
+        const interval = setInterval(
+            async () => {
+                if (
+                    !track.path ||
+                    isDragging ||
+                    Date.now() - lastSeekTime < 2000
+                )
+                    return;
+                try {
+                    const status: any = await invoke("get_track_status", {
+                        path: track.path,
+                        channel: track.channel,
+                    });
 
-                if (status) {
-                    position = status.position_ms;
-                    duration = status.duration_ms;
-
-                    // Logic to handle track end and looping
-                    if (!status.is_playing && track.playing) {
-                        if (track.loop) {
-                            await invoke("seek_audio", {
-                                path: track.path,
-                                channel: track.channel,
-                                position_ms: 0,
-                            });
-                            await invoke("play_audio", {
-                                path: track.path,
-                                channel: track.channel,
-                            });
-                        } else {
-                            track.playing = false;
-                            onUpdate(track);
+                    if (status) {
+                        position = status.position_ms;
+                        duration = status.duration_ms;
+                        if (!status.is_playing && track.playing) {
+                            // Track potentially ended
+                            if (track.loop) {
+                                // Manual restart for loop
+                                await invoke("seek_audio", {
+                                    path: track.path,
+                                    channel: track.channel,
+                                    position_ms: 0,
+                                });
+                                await invoke("play_audio", {
+                                    path: track.path,
+                                    channel: track.channel,
+                                });
+                            } else {
+                                // If it's truly stopped and not looping
+                                track.playing = false;
+                                onUpdate(track);
+                            }
                         }
                     }
+                } catch (e) {
+                    // ...
                 }
-            } catch (e) {
-                console.error("Status check failed", e);
-            }
-        }, 500);
+            },
+            track.playing ? 100 : 800,
+        );
         return () => clearInterval(interval);
     });
 
@@ -78,14 +89,44 @@
         onUpdate(track);
     }
 
-    async function handleSeek(e: any) {
+    function handleInput(e: any) {
         const newPos = parseInt(e.target.value);
-        await invoke("seek_audio", {
-            path: track.path,
-            channel: track.channel,
-            position_ms: newPos,
-        });
         position = newPos;
+        isDragging = true; // Block backend updates while dragging
+        lastSeekTime = Date.now();
+    }
+
+    async function handleSeek(e: any) {
+        const newPos = parseInt(e.currentTarget.value);
+        console.warn(
+            `[Dashboard] SEEK START: path=${track.path} pos=${newPos}ms`,
+        );
+        position = newPos;
+        isDragging = false;
+        lastSeekTime = Date.now();
+
+        try {
+            const result = await invoke("seek_audio", {
+                path: track.path,
+                channel: track.channel,
+                position_ms: newPos,
+            });
+            console.warn(`[Dashboard] SEEK SUCCESS: result=${result}`);
+
+            if (!track.playing) {
+                console.log("[Dashboard] Auto-playing after seek");
+                await togglePlay();
+            }
+        } catch (err) {
+            console.error("[Dashboard] SEEK FAILED:", err);
+        } finally {
+            lastSeekTime = Date.now();
+            isDragging = false;
+        }
+    }
+
+    function onDragEnd() {
+        // Drag end is handled by the timeout in handleSeek (onchange)
     }
 
     function formatTime(ms: number) {
@@ -247,7 +288,9 @@
             class="flex-1 relative h-1 bg-[var(--ui-dark)] rounded-full group/seek"
         >
             <div
-                class="absolute left-0 h-full rounded-full transition-all duration-100"
+                class="absolute left-0 h-full rounded-full {isDragging
+                    ? ''
+                    : 'transition-all duration-[400ms] linear'}"
                 style="width: {progressPercent}%; background-color: {track.playing
                     ? '#ffffff'
                     : 'var(--text-dim)'}; opacity: 0.8;"
@@ -257,12 +300,13 @@
                 min="0"
                 max={duration}
                 value={position}
+                oninput={handleInput}
                 onchange={handleSeek}
                 class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
             />
             <!-- Seek Handle on Hover -->
             <div
-                class="absolute h-3 w-3 bg-white rounded-full -top-1 opacity-0 group-hover/seek:opacity-100 transition-opacity shadow-lg"
+                class="absolute h-3 w-3 bg-white rounded-full -top-1 opacity-0 group-hover/seek:opacity-100 transition-opacity shadow-lg pointer-events-none"
                 style="left: calc({progressPercent}% - 6px)"
             ></div>
         </div>

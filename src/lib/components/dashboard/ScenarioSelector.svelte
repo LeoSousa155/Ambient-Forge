@@ -11,10 +11,11 @@
 
     interface Props {
         scenarios: Scenario[];
+        activeId?: string | null;
         onSelect: (id: string) => void;
     }
 
-    let { scenarios = [], onSelect }: Props = $props();
+    let { scenarios = [], activeId = null, onSelect }: Props = $props();
     let searchQuery = $state("");
 
     const filteredScenarios = $derived(
@@ -73,8 +74,16 @@
                 <button
                     onclick={() => onSelect(scenario.id)}
                     aria-label="Selecionar cenário {scenario.name}"
-                    class="w-full group relative text-left p-4 bg-[#282319]/20 hover:bg-[#282319]/50 border border-[#282319] rounded-xl transition-all duration-300 transform active:scale-[0.98]"
+                    class="w-full group relative text-left p-4 rounded-xl transition-all duration-300 transform active:scale-[0.98] {activeId ===
+                    scenario.id
+                        ? 'bg-[#fad241]/10 border-[#fad241]/50 shadow-[0_0_20px_rgba(250,210,65,0.05)]'
+                        : 'bg-[#282319]/20 hover:bg-[#282319]/50 border-[#282319]'}"
                 >
+                    {#if activeId === scenario.id}
+                        <div
+                            class="absolute left-0 top-3 bottom-3 w-1 bg-[#fad241] rounded-r-full shadow-[0_0_15px_#fad241]"
+                        ></div>
+                    {/if}
                     <div class="flex items-center justify-between mb-2">
                         <h3
                             class="font-bold text-sm text-zinc-100 group-hover:text-[#fad241] transition-colors"
