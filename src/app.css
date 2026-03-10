@@ -1,1 +1,29 @@
 @import "tailwindcss";
+
+@theme {
+  --color-music: #fad241;
+  --color-ambient: #55dcf6;
+  --color-sfx: #5fdc8c;
+  --color-ui-dark: #14140f;
+  --color-ui-mid: #191914;
+  --color-ui-light: #282319;
+  --color-text-dim: #727985;
+}
+
+:root {
+  --music-color: #fad241;
+  --ambient-color: #55dcf6;
+  --sfx-color: #5fdc8c;
+  --ui-dark: #14140f;
+  --ui-mid: #191914;
+  --ui-light: #282319;
+  --text-dim: #727985;
+}
+
+body {
+  background-color: var(--ui-dark);
+  color: #ffffff;
+  font-family: 'Outfit', sans-serif;
+}
+
+/* Custom horizontal/vertical range styles will go here or in component-specific styles */
