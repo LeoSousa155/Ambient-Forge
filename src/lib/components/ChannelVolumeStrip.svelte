@@ -61,7 +61,7 @@
 <div class="flex flex-col items-center gap-6 h-full py-4 group">
     <!-- Value Indicator -->
     <span
-        class="text-[10px] font-black text-zinc-100/50 group-hover:text-white transition-colors"
+        class="text-[10px] font-black text-[var(--text-dim)] group-hover:text-[var(--text-main)] transition-colors"
         >{Math.round(value * 100)}%</span
     >
 
@@ -86,27 +86,27 @@
         <div
             class="absolute bottom-0 w-full rounded-2xl shadow-inner transition-all duration-300 z-10"
             style="height: {Math.min(value, cap) *
-                100}%; background: linear-gradient(to top, {color}cc, {color}); box-shadow: 0 0 20px {color}44;"
+                100}%; background: linear-gradient(to top, color-mix(in srgb, {color}, transparent 20%), {color}); box-shadow: 0 0 20px color-mix(in srgb, {color}, transparent 60%);"
         ></div>
 
         <!-- Cap Indicator (Dashed line) -->
         {#if cap < 1.0}
             <div 
-                class="absolute left-0 right-0 h-px border-b border-dashed border-white/60 z-20 pointer-events-none"
+                class="absolute left-0 right-0 h-px border-b border-dashed border-[var(--text-main)]/60 z-20 pointer-events-none"
                 style="bottom: {cap * 100}%"
             ></div>
         {/if}
 
         <!-- The Handle (The Fader Cap) -->
         <div
-            class="absolute w-[calc(100%+8px)] -left-1 h-6 bg-white rounded-md shadow-2xl flex flex-col items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing hover:scale-110 z-10 transition-transform duration-75"
+            class="absolute w-[calc(100%+8px)] -left-1 h-6 bg-[var(--text-main)] rounded-md shadow-2xl flex flex-col items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing hover:scale-110 z-10 transition-transform duration-75"
             style="bottom: calc({value *
-                100}% - 12px); border-bottom: 3px solid {color}cc;"
+                100}% - 12px); border-bottom: 3px solid {color};"
         >
             <!-- Fader Lines -->
-            <div class="w-4 h-0.5 bg-[var(--ui-dark)]/20 rounded-full"></div>
-            <div class="w-4 h-0.5 bg-[var(--ui-dark)]/20 rounded-full"></div>
-            <div class="w-4 h-0.5 bg-[var(--ui-dark)]/20 rounded-full"></div>
+            <div class="w-4 h-0.5 bg-[var(--ui-dark)]/40 rounded-full"></div>
+            <div class="w-4 h-0.5 bg-[var(--ui-dark)]/40 rounded-full"></div>
+            <div class="w-4 h-0.5 bg-[var(--ui-dark)]/40 rounded-full"></div>
         </div>
     </div>
 

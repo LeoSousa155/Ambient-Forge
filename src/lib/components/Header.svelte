@@ -23,7 +23,7 @@
     <!-- Mobile Toggle -->
     <button
         onclick={() => (isMenuOpen = !isMenuOpen)}
-        class="lg:hidden p-2 text-[var(--text-dim)] hover:text-white transition-colors mr-4"
+        class="lg:hidden p-2 text-[var(--text-dim)] hover:text-[var(--text-main)] transition-colors mr-4"
         aria-label="Menu"
     >
         {#if isMenuOpen}
@@ -58,7 +58,7 @@
     </button>
 
     <div class="mr-6 md:mr-12">
-        <h1 class="text-xl md:text-2xl font-black tracking-tighter text-white">
+        <h1 class="text-xl md:text-2xl font-black tracking-tighter text-[var(--text-main)]">
             AMBIENT <span class="text-[var(--music-color)]">FORGE</span>
         </h1>
     </div>
@@ -71,7 +71,7 @@
                 class="px-5 py-2 rounded-xl transition-all duration-300 text-sm font-bold uppercase tracking-widest {page
                     .url.pathname === item.path
                     ? 'bg-[var(--ui-light)] text-[var(--music-color)] shadow-lg shadow-black/20'
-                    : 'text-[var(--text-dim)] hover:text-white hover:bg-[var(--ui-light)]/50'}"
+                    : 'text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--ui-light)]/50'}"
             >
                 {item.label}
             </a>
@@ -81,7 +81,7 @@
     <div
         class="hidden sm:block text-[10px] text-[var(--text-dim)] font-black uppercase tracking-[0.3em] pl-6 border-l border-[var(--ui-light)]"
     >
-        Engine <span class="text-white">v0.1.0</span>
+        Engine <span class="text-[var(--text-main)]">v0.1.0</span>
     </div>
 
     <!-- Mobile Drawer Overlay -->
@@ -107,7 +107,7 @@
                     class="px-6 py-4 rounded-xl transition-all duration-300 text-sm font-bold uppercase tracking-widest {page
                         .url.pathname === item.path
                         ? 'bg-[var(--ui-light)] text-[var(--music-color)]'
-                        : 'text-[var(--text-dim)] hover:text-white hover:bg-[var(--ui-light)]/50'}"
+                        : 'text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--ui-light)]/50'}"
                 >
                     {item.label}
                 </a>
@@ -126,7 +126,7 @@
                     >
                         Versão do App
                     </p>
-                    <p class="text-xs font-black text-white">
+                    <p class="text-xs font-black text-[var(--text-main)]">
                         v0.1.1 (Ambient-Forge)
                     </p>
                 </div>

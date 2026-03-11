@@ -85,7 +85,7 @@
     <!-- Centered Header -->
     <div class="text-center mb-16">
         <h2
-            class="text-5xl font-black text-white tracking-widest uppercase mb-6 drop-shadow-2xl"
+            class="text-4xl sm:text-5xl font-black text-[var(--text-main)] tracking-widest uppercase mb-6 drop-shadow-2xl"
         >
             {scenarioName}
         </h2>
@@ -116,7 +116,7 @@
                 <!-- Generic Fallback Visualizer -->
                 {#each Array(24) as _, i}
                     <div
-                        class="w-1.5 bg-white rounded-full animate-visualizer opacity-20"
+                        class="w-1.5 bg-[var(--text-main)] rounded-full animate-visualizer opacity-20"
                         style="animation-delay: {i * 0.1}s; height: {20 + Math.random() * 40}%"
                     ></div>
                 {/each}
@@ -136,10 +136,10 @@
             </div>
         {:else}
             <div
-                class="py-40 flex flex-col items-center justify-center border-2 border-dashed border-[#282319] rounded-3xl opacity-30"
+                class="py-40 flex flex-col items-center justify-center border-2 border-dashed border-[var(--ui-light)] rounded-3xl opacity-30"
             >
                 <svg
-                    class="w-16 h-16 mb-6 text-[#727985]"
+                    class="w-16 h-16 mb-6 text-[var(--text-dim)]"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -151,7 +151,7 @@
                     ></path></svg
                 >
                 <p
-                    class="text-xs font-black uppercase tracking-[0.3em] text-[#727985]"
+                    class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]"
                 >
                     Selecione um cenário para começar
                 </p>

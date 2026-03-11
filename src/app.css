@@ -11,6 +11,7 @@
 }
 
 :root {
+  /* Default Colors (Standard) */
   --music-color: #fad241;
   --ambient-color: #55dcf6;
   --sfx-color: #5fdc8c;
@@ -18,12 +19,97 @@
   --ui-mid: #191914;
   --ui-light: #282319;
   --text-dim: #727985;
+  --text-main: #ffffff;
+}
+
+/* Themes */
+.theme-standard {
+  --ui-dark: #14140f;
+  --ui-mid: #191914;
+  --ui-light: #282319;
+  --ui-border: rgba(255, 255, 255, 0.05);
+  --ui-bg-accent: #2d2d24;
+  --ui-active: #fad241;
+  --text-dim: #727985;
+  --text-main: #ffffff;
+  --music-color: #fad241;
+  --ambient-color: #55dcf6;
+  --sfx-color: #5fdc8c;
+}
+
+.theme-light {
+  --ui-dark: #fafaf9;
+  --ui-mid: #f5f5f4;
+  --ui-light: #e7e5e4;
+  --ui-border: #d6d3d1;
+  --ui-bg-accent: #ffffff;
+  --ui-active: #ea580c;
+  --text-dim: #6b7280;
+  --text-main: #374151;
+  --music-color: #ea580c;
+  --ambient-color: #2563eb;
+  --sfx-color: #16a34a;
+}
+
+.theme-dark {
+  --ui-dark: #000000;
+  --ui-mid: #09090b;
+  --ui-light: #18181b;
+  --ui-border: #27272a;
+  --ui-bg-accent: #09090b;
+  --ui-active: #ffffff;
+  --text-dim: #71717a;
+  --text-main: #fafafa;
+  --music-color: #fad241;
+  --ambient-color: #55dcf6;
+  --sfx-color: #5fdc8c;
+}
+
+.theme-dnd {
+  --ui-dark: #1e130c;
+  --ui-mid: #2d1b0e;
+  --ui-light: #4a3423;
+  --ui-border: #5c4033;
+  --ui-bg-accent: #3d2b1f;
+  --text-dim: #bda389;
+  --text-main: #f5e6d3;
+  --music-color: #ffd700;
+  --ambient-color: #cd7f32;
+  --sfx-color: #4b5320;
+}
+
+.theme-cyberpunk {
+  --ui-dark: #0d0221;
+  --ui-mid: #1a0841;
+  --ui-light: #30106b;
+  --ui-border: #4d1a9e;
+  --ui-bg-accent: #240b50;
+  --text-dim: #71dcf8;
+  --text-main: #00ff9f;
+  --music-color: #ff00ff;
+  --ambient-color: #00ffff;
+  --sfx-color: #39ff14;
+}
+
+.theme-galactic {
+  --ui-dark: #050a14;
+  --ui-mid: #0a101e;
+  --ui-light: #161e2e;
+  --ui-border: #1e293b;
+  --ui-bg-accent: #0f172a;
+  --ui-active: #38bdf8;
+  --text-dim: #94a3b8;
+  --text-main: #f0f9ff;
+  --music-color: #38bdf8; /* Hyperdrive Blue */
+  --ambient-color: #ef4444; /* Dark Side Red */
+  --sfx-color: #22c55e; /* Plasma Green */
 }
 
 body {
   background-color: var(--ui-dark);
-  color: #ffffff;
+  color: var(--text-main);
   font-family: 'Outfit', sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 /* Custom Scrollbars */

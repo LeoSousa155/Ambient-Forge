@@ -229,14 +229,14 @@
     }
 </script>
 
-<div class="px-6 md:p-10 space-y-8 md:space-y-12 bg-transparent pb-20 max-w-6xl mx-auto">
+<div class="px-6 md:p-10 space-y-8 md:space-y-12 bg-transparent pb-20 max-w-6xl mx-auto text-[var(--text-main)]">
     {#if currentView === "list"}
         <header
             class="flex flex-col md:flex-row md:items-end justify-between border-b border-[var(--ui-light)] pb-8 md:pb-10 gap-8"
         >
             <div class="space-y-6 flex-1">
                 <div>
-                    <h1 class="text-3xl md:text-4xl font-black text-white tracking-tight">
+                    <h1 class="text-3xl md:text-4xl font-black text-[var(--text-main)] tracking-tight">
                         Biblioteca de <span class="text-[var(--music-color)]"
                             >Músicas</span
                         >
@@ -254,7 +254,7 @@
                         type="text"
                         bind:value={searchQuery}
                         placeholder="Procurar músicas..."
-                        class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-white placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
+                        class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-[var(--text-main)] placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
                     />
                     <svg
                         class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-dim)] group-focus-within:text-[var(--music-color)] transition-colors"
@@ -271,7 +271,7 @@
                     {#if searchQuery}
                         <button
                             onclick={() => (searchQuery = "")}
-                            class="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-dim)] hover:text-white transition-colors"
+                            class="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-dim)] hover:text-[var(--text-main)] transition-colors"
                             aria-label="Limpar busca"
                             title="Limpar busca"
                         >
@@ -328,7 +328,7 @@
                             aria-label={track.playing ? "Pausar" : "Reproduzir"}
                             title={track.playing ? "Pausar" : "Reproduzir"}
                             disabled={track.exists === false}
-                            style="background-color: {track.exists === false ? 'var(--ui-light)' : (track.playing ? '#ffffff' : 'var(--ui-light)')}; color: {track.playing ? 'var(--ui-dark)' : 'var(--text-dim)'}; cursor: {track.exists === false ? 'not-allowed' : 'pointer'};"
+                            style="background-color: {track.exists === false ? 'var(--ui-light)' : (track.playing ? 'var(--text-main)' : 'var(--ui-light)')}; color: {track.playing ? 'var(--ui-dark)' : 'var(--text-dim)'}; cursor: {track.exists === false ? 'not-allowed' : 'pointer'};"
                         >
                             {#if track.playing}
                                 <svg
@@ -351,7 +351,7 @@
                         <div class="flex-grow min-w-0 space-y-1">
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                                 <h3
-                                    class="text-zinc-100 font-bold text-lg group-hover:text-[var(--music-color)] transition-colors break-words overflow-hidden"
+                                    class="text-[var(--text-main)] font-bold text-lg group-hover:text-[var(--music-color)] transition-colors break-words overflow-hidden"
                                 >
                                     {track.name}
                                 </h3>

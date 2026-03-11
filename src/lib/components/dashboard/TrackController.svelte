@@ -147,7 +147,7 @@
             onclick={togglePlay}
             class="w-12 h-12 shrink-0 flex items-center justify-center rounded-2xl transition-all transform active:scale-95 shadow-xl"
             disabled={fileMissing}
-            style="background-color: {fileMissing ? 'var(--ui-light)' : (track.playing ? '#ffffff' : channelColorVar)}; color: #14140f; cursor: {fileMissing ? 'not-allowed' : 'pointer'};"
+            style="background-color: {fileMissing ? 'var(--ui-light)' : (track.playing ? 'var(--text-main)' : channelColorVar)}; color: var(--ui-dark); cursor: {fileMissing ? 'not-allowed' : 'pointer'};"
         >
             {#if track.playing}
                 <svg fill="currentColor" class="w-6 h-6" viewBox="0 0 24 24"
@@ -165,7 +165,7 @@
         <!-- Track Info -->
         <div class="flex-1 min-w-[140px]">
             <h3
-                class="font-bold text-base text-zinc-100 truncate group-hover:text-white transition-colors"
+                class="font-bold text-base text-[var(--text-main)] truncate group-hover:opacity-80 transition-all"
                 title={track.name}
             >
                 {track.name}
@@ -193,7 +193,7 @@
         <div class="hidden xs:flex w-6 h-10 items-end gap-1 shrink-0 opacity-40">
             {#each Array(4) as _, i}
                 <div
-                    class="w-full bg-white rounded-t-full {track.playing
+                    class="w-full bg-[var(--text-main)] rounded-t-full {track.playing
                         ? 'animate-bounce-fast'
                         : 'h-[1px]'}"
                     style="animation-delay: {i * 0.1}s; height: {track.playing
@@ -239,7 +239,7 @@
                     <!-- The Slider Cap -->
                     <div
                         class="absolute h-full w-1.5 z-20 transition-all pointer-events-none"
-                        style="left: calc({track.volume * 100}% - 3px); background-color: white; box-shadow: 0 0 10px white;"
+                        style="left: calc({track.volume * 100}% - 3px); background-color: var(--text-main); box-shadow: 0 0 10px var(--text-main);"
                     ></div>
                 </div>
                 <span
@@ -261,8 +261,8 @@
                     });
                 }}
                 class="w-12 h-12 shrink-0 flex items-center justify-center rounded-2xl border-2 border-[var(--ui-light)] transition-all {track.loop
-                    ? 'bg-white text-[#14140f] border-white shadow-[0_0_15px_rgba(255,255,255,0.3)]'
-                    : 'bg-[var(--ui-dark)] text-[var(--text-dim)] hover:text-white hover:border-[var(--text-dim)]'}"
+                    ? 'bg-[var(--text-main)] text-[var(--ui-dark)] border-[var(--text-main)] shadow-[0_0_15px_var(--text-main)]/30'
+                    : 'bg-[var(--ui-dark)] text-[var(--text-dim)] hover:text-[var(--text-main)] hover:border-[var(--text-dim)]'}"
                 title="Repetição Automática"
             >
                 <svg
@@ -293,7 +293,7 @@
             <div
                 class="absolute left-0 h-full rounded-full"
                 style="width: {progressPercent}%; background-color: {fileMissing ? 'var(--text-dim)' : (track.playing
-                    ? '#ffffff'
+                    ? 'var(--text-main)'
                     : 'var(--text-dim)')}; opacity: 0.8;"
             ></div>
             <input
@@ -308,7 +308,7 @@
             />
             <!-- Seek Handle on Hover -->
             <div
-                class="absolute h-3 w-3 bg-white rounded-full -top-1 opacity-0 group-hover/seek:opacity-100 transition-opacity shadow-lg pointer-events-none"
+                class="absolute h-3 w-3 bg-[var(--text-main)] rounded-full -top-1 opacity-0 group-hover/seek:opacity-100 transition-opacity shadow-lg pointer-events-none"
                 style="left: calc({progressPercent}% - 6px)"
             ></div>
         </div>

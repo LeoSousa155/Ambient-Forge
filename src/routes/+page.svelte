@@ -207,21 +207,21 @@
   <div class="absolute top-6 left-6 z-50 flex items-center">
     <button 
       onclick={() => (isLeftVisible = !isLeftVisible)}
-      class="flex items-center gap-3 px-6 py-4 bg-[#282319] border-2 {isLeftVisible ? 'border-[var(--music-color)] shadow-[0_0_20px_rgba(250,210,65,0.3)]' : 'border-[#3a3528] hover:border-white/40'} rounded-full text-white shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
+      class="flex items-center gap-3 px-6 py-4 bg-[var(--ui-mid)] border-2 {isLeftVisible ? 'border-[var(--music-color)] shadow-[0_0_20px_var(--music-color)]/30' : 'border-[var(--ui-light)] hover:border-[var(--text-main)]/40'} rounded-full text-[var(--text-main)] shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
     >
       {#if isLeftVisible}
         <div class="absolute inset-0 bg-[var(--music-color)]/5 animate-pulse"></div>
       {/if}
       
       <div 
-        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isLeftVisible ? 'bg-[var(--music-color)] text-[var(--ui-dark)] shadow-[0_0_15px_rgba(250,210,65,0.4)]' : 'bg-white/10 text-white group-hover:bg-[var(--music-color)] group-hover:text-[var(--ui-dark)]'}"
+        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isLeftVisible ? 'bg-[var(--music-color)] text-[var(--ui-dark)] shadow-[0_0_15px_var(--music-color)]/40' : 'bg-[var(--text-main)]/10 text-[var(--text-main)] group-hover:bg-[var(--music-color)] group-hover:text-[var(--ui-dark)]'}"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h7"></path>
         </svg>
       </div>
       
-      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isLeftVisible ? 'text-[var(--music-color)]' : 'text-white/90 group-hover:text-white'} transition-colors">
+      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isLeftVisible ? 'text-[var(--music-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
         {isLeftVisible ? 'Fechar Menu' : 'Lista de Cenários'}
       </span>
     </button>
@@ -230,18 +230,18 @@
   <div class="absolute top-6 right-6 z-50 flex items-center">
     <button 
       onclick={() => (isRightVisible = !isRightVisible)}
-      class="flex items-center gap-3 px-6 py-4 bg-[#1a1f24] border-2 {isRightVisible ? 'border-[var(--ambient-color)] shadow-[0_0_20px_rgba(85,220,246,0.3)]' : 'border-[#262f38] hover:border-white/40'} rounded-full text-white shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
+      class="flex items-center gap-3 px-6 py-4 bg-[var(--ui-mid)] border-2 {isRightVisible ? 'border-[var(--ambient-color)] shadow-[0_0_20px_var(--ambient-color)]/30' : 'border-[var(--ui-light)] hover:border-[var(--text-main)]/40'} rounded-full text-[var(--text-main)] shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
     >
       {#if isRightVisible}
         <div class="absolute inset-0 bg-[var(--ambient-color)]/5 animate-pulse"></div>
       {/if}
 
-      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isRightVisible ? 'text-[var(--ambient-color)]' : 'text-white/90 group-hover:text-white'} transition-colors">
+      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isRightVisible ? 'text-[var(--ambient-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
         {isRightVisible ? 'Fechar Mix' : 'Master Mix'}
       </span>
 
       <div 
-        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isRightVisible ? 'bg-[var(--ambient-color)] text-[var(--ui-dark)] shadow-[0_0_15px_rgba(85,220,246,0.4)]' : 'bg-white/10 text-white group-hover:bg-[var(--ambient-color)] group-hover:text-[var(--ui-dark)]'}"
+        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isRightVisible ? 'bg-[var(--ambient-color)] text-[var(--ui-dark)] shadow-[0_0_15px_var(--ambient-color)]/40' : 'bg-[var(--text-main)]/10 text-[var(--text-main)] group-hover:bg-[var(--ambient-color)] group-hover:text-[var(--ui-dark)]'}"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
@@ -262,10 +262,10 @@
   <div 
     class="fixed inset-y-0 left-0 z-50 transform {isLeftVisible ? 'translate-x-0' : '-translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-80 shadow-2xl overflow-hidden"
   >
-    <div class="h-full w-full bg-[#191914] flex flex-col border-r border-white/5">
-      <div class="p-6 border-b border-white/5 flex items-center justify-between lg:hidden">
-        <span class="text-[10px] font-black uppercase tracking-widest text-[#fad241]">Seletor de Cenários</span>
-        <button onclick={() => (isLeftVisible = false)} class="p-2 text-white/40 hover:text-white" aria-label="Fechar Seletor">
+    <div class="h-full w-full bg-[var(--ui-mid)] flex flex-col border-r border-[var(--ui-light)]">
+      <div class="p-6 border-b border-[var(--ui-light)] flex items-center justify-between lg:hidden">
+        <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)]">Seletor de Cenários</span>
+        <button onclick={() => (isLeftVisible = false)} class="p-2 text-[var(--text-dim)] hover:text-[var(--text-main)]" aria-label="Fechar Seletor">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2"></path></svg>
         </button>
       </div>
@@ -319,7 +319,7 @@
             ></path></svg
           >
         </div>
-        <h2 class="text-xl font-black uppercase tracking-[0.4em] text-white">
+        <h2 class="text-xl font-black uppercase tracking-[0.4em] text-[var(--text-main)]">
           Selecione um Cenário
         </h2>
         <p
@@ -341,22 +341,22 @@
     ></div>
   {/if}
   <div
-    class="fixed inset-y-0 right-0 z-50 transform {isRightVisible ? 'translate-x-0' : 'translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-[520px] bg-[var(--ui-mid)] border-l border-white/5 flex flex-col shadow-2xl overflow-hidden"
+    class="fixed inset-y-0 right-0 z-50 transform {isRightVisible ? 'translate-x-0' : 'translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-[520px] bg-[var(--ui-mid)] border-l border-[var(--ui-light)] flex flex-col shadow-2xl overflow-hidden"
   >
     {#if isRightVisible}
       <div class="px-8 md:px-12 py-10 flex flex-col h-full">
         <div class="mb-10 flex items-center justify-between">
           <div>
-            <h2 class="text-xs font-black uppercase tracking-[0.4em] text-white">
+            <h2 class="text-xs font-black uppercase tracking-[0.4em] text-[var(--text-main)]">
               Master Mix
             </h2>
             <div
-              class="h-1 w-12 bg-white mt-2 rounded-full shadow-[0_0_10px_white]"
+              class="h-1 w-12 bg-[var(--text-main)] mt-2 rounded-full"
             ></div>
           </div>
           <button 
             onclick={() => (isRightVisible = false)}
-            class="p-2 text-[var(--text-dim)] hover:text-white"
+            class="p-2 text-[var(--text-dim)] hover:text-[var(--text-main)]"
             aria-label="Fechar Master Mix"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -371,7 +371,7 @@
               label="Music"
               value={musicMaster}
               cap={globalMaster}
-              color="#fad241"
+              color="var(--music-color)"
               onchange={(v: number) => (musicMaster = v)}
             />
           </div>
@@ -380,7 +380,7 @@
               label="Ambient"
               value={ambienceMaster}
               cap={globalMaster}
-              color="#55dcf6"
+              color="var(--ambient-color)"
               onchange={(v: number) => (ambienceMaster = v)}
             />
           </div>
@@ -389,7 +389,7 @@
               label="SFX"
               value={sfxMaster}
               cap={globalMaster}
-              color="#5fdc8c"
+              color="var(--sfx-color)"
               onchange={(v: number) => (sfxMaster = v)}
             />
           </div>
@@ -399,7 +399,7 @@
             <ChannelVolumeStrip
               label="Master"
               value={globalMaster}
-              color="#ffffff"
+              color="var(--text-main)"
               onchange={(v: number) => (globalMaster = v)}
             />
           </div>

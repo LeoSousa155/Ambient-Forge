@@ -199,7 +199,7 @@
     }
 </script>
 
-<div class="px-6 md:p-10 space-y-8 md:space-y-12 bg-transparent pb-20 max-w-6xl mx-auto text-white">
+<div class="px-6 md:p-10 space-y-8 md:space-y-12 bg-transparent pb-20 max-w-6xl mx-auto text-[var(--text-main)]">
     {#if currentView === "list"}
         <header
             class="flex flex-col md:flex-row md:items-end justify-between border-b border-[var(--ui-light)] pb-10 gap-8"
@@ -224,7 +224,7 @@
                         type="text"
                         bind:value={searchQuery}
                         placeholder="Procurar cenários..."
-                        class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-white placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
+                        class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-[var(--text-main)] placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
                     />
                     <svg
                         class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-dim)] group-focus-within:text-[var(--music-color)] transition-colors"
@@ -404,7 +404,7 @@
                         type="text"
                         bind:value={currentScenario.name}
                         onchange={updateScenario}
-                        class="bg-transparent border-none text-4xl font-black text-white focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-4 -ml-4 transition-all outline-none w-full"
+                        class="bg-transparent border-none text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-4 -ml-4 transition-all outline-none w-full"
                     />
                     <p
                         class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
@@ -479,7 +479,7 @@
                             ></div>
                             <div class="text-left">
                                 <h3
-                                    class="text-xl font-black group-hover:text-white transition-colors"
+                                    class="text-xl font-black group-hover:text-[var(--text-main)] transition-colors"
                                 >
                                     {label}
                                 </h3>
@@ -616,7 +616,7 @@
                                             type="text"
                                             bind:value={trackSearchQuery}
                                             placeholder="Buscar..."
-                                            class="w-full bg-[var(--ui-dark)] border border-[var(--ui-light)] rounded-full px-8 py-2 text-[10px] text-white placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/30 transition-all font-bold"
+                                            class="w-full bg-[var(--ui-dark)] border border-[var(--ui-light)] rounded-full px-8 py-2 text-[10px] text-[var(--text-main)] placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/30 transition-all font-bold"
                                         />
                                         <svg
                                             class="absolute left-3 top-2.5 w-3 h-3 text-[var(--text-dim)]"
@@ -660,7 +660,7 @@
                                                         class="w-2 h-2 rounded-full {track.exists === false ? 'bg-red-500' : 'bg-[var(--text-dim)] group-hover/add:bg-[var(--music-color)]'} transition-all"
                                                     ></div>
                                                     <span
-                                                        class="text-xs font-bold truncate {track.exists === false ? 'text-red-400' : 'text-[var(--text-dim)] group-hover/add:text-white'} transition-colors"
+                                                        class="text-xs font-bold truncate {track.exists === false ? 'text-red-400' : 'text-[var(--text-dim)] group-hover/add:text-[var(--text-main)]'} transition-colors"
                                                         >{track.name}</span
                                                     >
                                                     {#if track.exists === false}

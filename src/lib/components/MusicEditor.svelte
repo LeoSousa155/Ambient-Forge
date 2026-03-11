@@ -182,7 +182,7 @@
                     type="text"
                     bind:value={track.name}
                     onchange={() => onSave(track)}
-                    class="bg-transparent border-none text-4xl font-black text-white focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-4 -ml-4 transition-all outline-none w-full"
+                    class="bg-transparent border-none text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-4 -ml-4 transition-all outline-none w-full"
                 />
                 <p
                     class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
@@ -244,7 +244,7 @@
                     {#if isSpectrumActive}
                         {#each spectrum as amplitude, i}
                             <div
-                                class="flex-1 bg-white rounded-t-full transition-all duration-75"
+                                class="flex-1 bg-[var(--text-main)] rounded-t-full transition-all duration-75"
                                 style="height: {Math.min(100, amplitude * 350)}%; opacity: {0.4 + (i / 24) * 0.6}"
                             ></div>
                         {/each}
@@ -252,7 +252,7 @@
                         <!-- Fallback visualizer -->
                         {#each Array(24) as _, i}
                             <div
-                                class="flex-1 bg-white/20 rounded-t-full animate-visualizer"
+                                class="flex-1 bg-[var(--text-main)]/20 rounded-t-full animate-visualizer"
                                 style="animation-delay: {i * 0.05}s; height: {isPlaying ? '15%' : '4px'}"
                             ></div>
                         {/each}
@@ -269,7 +269,7 @@
                             class="flex-1 relative h-1.5 bg-[var(--ui-dark)] rounded-full overflow-hidden group"
                         >
                             <div
-                                class="absolute left-0 h-full bg-white opacity-80 {isDragging
+                                class="absolute left-0 h-full bg-[var(--text-main)] opacity-80 {isDragging
                                     ? ''
                                     : 'transition-all duration-[400ms] linear'}"
                                 style="width: {duration > 0
@@ -303,7 +303,7 @@
                             title={isPlaying
                                 ? "Pausar preview"
                                 : "Reproduzir preview"}
-                            class="w-20 h-20 flex items-center justify-center bg-white text-[var(--ui-dark)] rounded-3xl shadow-2xl hover:scale-105 active:scale-95 transition-all"
+                            class="w-20 h-20 flex items-center justify-center bg-[var(--text-main)] text-[var(--ui-dark)] rounded-3xl shadow-2xl hover:scale-105 active:scale-95 transition-all"
                         >
                             {#if isPlaying}
                                 <svg
@@ -346,7 +346,7 @@
                                 step="0.01"
                                 bind:value={previewVolume}
                                 oninput={updateVolume}
-                                class="w-24 accent-white cursor-pointer"
+                                class="w-24 accent-[var(--text-main)] cursor-pointer"
                             />
                         </div>
                     </div>
@@ -396,7 +396,7 @@
                             class="flex items-center justify-between p-5 rounded-2xl border transition-all duration-300 group {track.tags.includes(
                                 tag,
                             )
-                                ? 'bg-white/5 border-white/20'
+                                ? 'bg-[var(--text-main)]/5 border-[var(--text-main)]/20'
                                 : 'bg-transparent border-[var(--ui-light)] opacity-50 hover:opacity-100'}"
                         >
                             <div class="flex items-center gap-4">
@@ -408,7 +408,7 @@
                                     class="text-sm font-bold {track.tags.includes(
                                         tag,
                                     )
-                                        ? 'text-white'
+                                        ? 'text-[var(--text-main)]'
                                         : 'text-[var(--text-dim)]'}"
                                     >{label}</span
                                 >
@@ -417,7 +417,7 @@
                                 class="w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all {track.tags.includes(
                                     tag,
                                 )
-                                    ? 'bg-white border-white text-[var(--ui-dark)]'
+                                    ? 'bg-[var(--text-main)] border-[var(--text-main)] text-[var(--ui-dark)]'
                                     : 'border-[var(--ui-light)] text-transparent'}"
                             >
                                 <svg
