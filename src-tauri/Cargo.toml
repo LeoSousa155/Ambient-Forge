@@ -26,4 +26,6 @@ rodio = "0.22.2"
 axum = "0.8.8"
 tauri-plugin-dialog = "2.6.0"
 tauri-plugin-store = "2.0.0"
+spectrum-analyzer = "1.7.0"
+rustfft = "6.4.1"
 

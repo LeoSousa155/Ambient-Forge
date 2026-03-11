@@ -12,7 +12,7 @@
     path: string;
     playing: boolean;
     volume: number;
-    channel: "music" | "ambience" | "sfx";
+    channel?: "music" | "ambience" | "sfx";
     exists?: boolean;
     loop?: boolean;
     fade?: number;
@@ -39,6 +39,10 @@
   let store = $state<Store | null>(null);
   let scenariosStore = $state<Store | null>(null);
   let sessionStore = $state<Store | null>(null);
+
+  // Panel states (Overlays)
+  let isLeftVisible = $state(false);
+  let isRightVisible = $state(false);
 
   onMount(async () => {
     try {
@@ -68,11 +72,12 @@
         selectedScenarioId = lastScenarioId;
         const scenario = scenarios.find((s) => s.id === lastScenarioId);
         if (scenario) {
-          handleScenarioSelect(lastScenarioId);
+          // IMPORTANT: Map channels first so syncTrackStatuses knows which channel to check
+          mapScenarioChannels(scenario);
         }
       }
 
-      // Initial sync of track play states from backend (useful after page return)
+      // Initial sync of track play states from backend
       await syncTrackStatuses();
 
       // Sync initial Master volume to backend
@@ -121,6 +126,17 @@
     tracks = tracks.map((t) => (t.id === updatedTrack.id ? updatedTrack : t));
   }
 
+  function mapScenarioChannels(scenario: Scenario) {
+    tracks = tracks.map((t) => {
+      let channel: "music" | "ambience" | "sfx" | undefined = undefined;
+      if ((scenario.musicIds || []).includes(t.id)) channel = "music";
+      else if ((scenario.ambientIds || []).includes(t.id)) channel = "ambience";
+      else if ((scenario.sfxIds || []).includes(t.id)) channel = "sfx";
+
+      return { ...t, channel };
+    });
+  }
+
   function handleScenarioSelect(id: string) {
     if (selectedScenarioId === id) return;
 
@@ -130,16 +146,9 @@
     const scenario = scenarios.find((s) => s.id === id);
     if (!scenario) return;
 
-    tracks = tracks.map((t) => {
-      let channel = t.channel;
-      if ((scenario.musicIds || []).includes(t.id)) channel = "music";
-      else if ((scenario.ambientIds || []).includes(t.id)) channel = "ambience";
-      else if ((scenario.sfxIds || []).includes(t.id)) channel = "sfx";
+    mapScenarioChannels(scenario);
 
-      return { ...t, channel };
-    });
-
-    // Warm up the audio engine with scenario tracks to enable immediate seeking
+    // Warm up the audio engine
     const activeOnes = tracks.filter((t) => t.channel);
     for (const t of activeOnes) {
       if (t.path && t.channel) {
@@ -173,22 +182,19 @@
   });
 
   $effect(() => {
-    // Clamp channel master by global master as requested by user
-    const effectiveMusic = Math.min(musicMaster, globalMaster);
-    invoke("set_channel_volume", { channel: "music", volume: effectiveMusic });
+    // Send raw music master to backend
+    invoke("set_channel_volume", { channel: "music", volume: musicMaster });
   });
 
   $effect(() => {
-    const effectiveAmbience = Math.min(ambienceMaster, globalMaster);
     invoke("set_channel_volume", {
       channel: "ambience",
-      volume: effectiveAmbience,
+      volume: ambienceMaster,
     });
   });
 
   $effect(() => {
-    const effectiveSfx = Math.min(sfxMaster, globalMaster);
-    invoke("set_channel_volume", { channel: "sfx", volume: effectiveSfx });
+    invoke("set_channel_volume", { channel: "sfx", volume: sfxMaster });
   });
 </script>
 
@@ -196,25 +202,101 @@
   <title>Dashboard | Ambient Forge</title>
 </svelte:head>
 
-<div class="flex h-full bg-[var(--ui-dark)] overflow-hidden">
-  <!-- Scenario Selector (Left) -->
-  <ScenarioSelector
-    {scenarios}
-    activeId={selectedScenarioId}
-    onSelect={handleScenarioSelect}
-  />
+<div class="flex h-full bg-[var(--ui-dark)] overflow-hidden relative">
+  <!-- Dashboard Control Overlays: Left (Cenários) and Right (Master Mix) -->
+  <div class="absolute top-6 left-6 z-50 flex items-center">
+    <button 
+      onclick={() => (isLeftVisible = !isLeftVisible)}
+      class="flex items-center gap-3 px-6 py-4 bg-[#282319] border-2 {isLeftVisible ? 'border-[var(--music-color)] shadow-[0_0_20px_rgba(250,210,65,0.3)]' : 'border-[#3a3528] hover:border-white/40'} rounded-full text-white shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
+    >
+      {#if isLeftVisible}
+        <div class="absolute inset-0 bg-[var(--music-color)]/5 animate-pulse"></div>
+      {/if}
+      
+      <div 
+        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isLeftVisible ? 'bg-[var(--music-color)] text-[var(--ui-dark)] shadow-[0_0_15px_rgba(250,210,65,0.4)]' : 'bg-white/10 text-white group-hover:bg-[var(--music-color)] group-hover:text-[var(--ui-dark)]'}"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h7"></path>
+        </svg>
+      </div>
+      
+      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isLeftVisible ? 'text-[var(--music-color)]' : 'text-white/90 group-hover:text-white'} transition-colors">
+        {isLeftVisible ? 'Fechar Menu' : 'Lista de Cenários'}
+      </span>
+    </button>
+  </div>
 
-  <!-- Layer Mixer (Center) -->
-  <div class="flex-1 flex flex-col overflow-hidden">
+  <div class="absolute top-6 right-6 z-50 flex items-center">
+    <button 
+      onclick={() => (isRightVisible = !isRightVisible)}
+      class="flex items-center gap-3 px-6 py-4 bg-[#1a1f24] border-2 {isRightVisible ? 'border-[var(--ambient-color)] shadow-[0_0_20px_rgba(85,220,246,0.3)]' : 'border-[#262f38] hover:border-white/40'} rounded-full text-white shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
+    >
+      {#if isRightVisible}
+        <div class="absolute inset-0 bg-[var(--ambient-color)]/5 animate-pulse"></div>
+      {/if}
+
+      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isRightVisible ? 'text-[var(--ambient-color)]' : 'text-white/90 group-hover:text-white'} transition-colors">
+        {isRightVisible ? 'Fechar Mix' : 'Master Mix'}
+      </span>
+
+      <div 
+        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isRightVisible ? 'bg-[var(--ambient-color)] text-[var(--ui-dark)] shadow-[0_0_15px_rgba(85,220,246,0.4)]' : 'bg-white/10 text-white group-hover:bg-[var(--ambient-color)] group-hover:text-[var(--ui-dark)]'}"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+        </svg>
+      </div>
+    </button>
+  </div>
+
+  <!-- Scenario Selector Overlay (Left) -->
+  {#if isLeftVisible}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div 
+      onclick={() => (isLeftVisible = false)}
+      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity duration-300"
+    ></div>
+  {/if}
+  <div 
+    class="fixed inset-y-0 left-0 z-50 transform {isLeftVisible ? 'translate-x-0' : '-translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-80 shadow-2xl overflow-hidden"
+  >
+    <div class="h-full w-full bg-[#191914] flex flex-col border-r border-white/5">
+      <div class="p-6 border-b border-white/5 flex items-center justify-between lg:hidden">
+        <span class="text-[10px] font-black uppercase tracking-widest text-[#fad241]">Seletor de Cenários</span>
+        <button onclick={() => (isLeftVisible = false)} class="p-2 text-white/40 hover:text-white" aria-label="Fechar Seletor">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2"></path></svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-hidden">
+        <ScenarioSelector
+          {scenarios}
+          activeId={selectedScenarioId}
+          onSelect={(id) => {
+            handleScenarioSelect(id);
+            isLeftVisible = false;
+          }}
+        />
+      </div>
+    </div>
+  </div>
+
+  <!-- Layer Mixer (Full Width Center) -->
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
     {#if selectedScenarioId}
       <LayerMixer
         scenarioName={selectedScenarioName}
         tracks={activeTracks}
         onUpdate={updateTrack}
+        musicMaster={musicMaster}
+        ambienceMaster={ambienceMaster}
+        sfxMaster={sfxMaster}
+        globalMaster={globalMaster}
       />
     {:else}
       <div
-        class="flex-1 flex flex-col items-center justify-center text-center p-20 opacity-30"
+        class="flex-1 flex flex-col items-center justify-center text-center p-8 pt-32 sm:p-20 sm:pt-40 opacity-30"
       >
         <div
           class="w-24 h-24 mb-6 border-4 border-dashed border-[var(--text-dim)] rounded-full flex items-center justify-center"
@@ -243,63 +325,86 @@
         <p
           class="mt-4 text-[10px] font-bold uppercase tracking-widest text-[var(--text-dim)]"
         >
-          Utilize o menu lateral para carregar a ambiência
+          Utilize o menu flutuante para carregar a ambiência
         </p>
       </div>
     {/if}
   </div>
 
-  <!-- Channel Volumes (Right) -->
+  <!-- Master Mix Overlay (Right) -->
+  {#if isRightVisible}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div 
+      onclick={() => (isRightVisible = false)}
+      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity duration-300"
+    ></div>
+  {/if}
   <div
-    class="w-[420px] bg-[var(--ui-mid)] border-l border-[var(--ui-light)] flex flex-col px-12 py-10 shrink-0 relative"
+    class="fixed inset-y-0 right-0 z-50 transform {isRightVisible ? 'translate-x-0' : 'translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-[520px] bg-[var(--ui-mid)] border-l border-white/5 flex flex-col shadow-2xl overflow-hidden"
   >
-    <div class="mb-10 pl-2">
-      <h2 class="text-xs font-black uppercase tracking-[0.4em] text-white">
-        Master Mix
-      </h2>
-      <div
-        class="h-1 w-12 bg-white mt-2 rounded-full shadow-[0_0_10px_white]"
-      ></div>
-    </div>
+    {#if isRightVisible}
+      <div class="px-8 md:px-12 py-10 flex flex-col h-full">
+        <div class="mb-10 flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-black uppercase tracking-[0.4em] text-white">
+              Master Mix
+            </h2>
+            <div
+              class="h-1 w-12 bg-white mt-2 rounded-full shadow-[0_0_10px_white]"
+            ></div>
+          </div>
+          <button 
+            onclick={() => (isRightVisible = false)}
+            class="p-2 text-[var(--text-dim)] hover:text-white"
+            aria-label="Fechar Master Mix"
+          >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
 
-    <div class="flex-1 grid grid-cols-4 items-stretch pb-24">
-      <div class="flex justify-center border-r border-[var(--ui-light)]/20">
-        <ChannelVolumeStrip
-          label="Music"
-          value={musicMaster}
-          max={globalMaster}
-          color="#fad241"
-          onchange={(v: number) => (musicMaster = v)}
-        />
+        <div class="flex-1 grid grid-cols-4 items-stretch pb-24 md:pb-0">
+          <div class="flex justify-center border-r border-[var(--ui-light)]/20">
+            <ChannelVolumeStrip
+              label="Music"
+              value={musicMaster}
+              cap={globalMaster}
+              color="#fad241"
+              onchange={(v: number) => (musicMaster = v)}
+            />
+          </div>
+          <div class="flex justify-center border-r border-[var(--ui-light)]/20">
+            <ChannelVolumeStrip
+              label="Ambient"
+              value={ambienceMaster}
+              cap={globalMaster}
+              color="#55dcf6"
+              onchange={(v: number) => (ambienceMaster = v)}
+            />
+          </div>
+          <div class="flex justify-center border-r border-[var(--ui-light)]/20">
+            <ChannelVolumeStrip
+              label="SFX"
+              value={sfxMaster}
+              cap={globalMaster}
+              color="#5fdc8c"
+              onchange={(v: number) => (sfxMaster = v)}
+            />
+          </div>
+          <div
+            class="flex justify-center bg-[var(--ui-dark)]/10 rounded-t-3xl border-l border-[var(--ui-light)]/40"
+          >
+            <ChannelVolumeStrip
+              label="Master"
+              value={globalMaster}
+              color="#ffffff"
+              onchange={(v: number) => (globalMaster = v)}
+            />
+          </div>
+        </div>
       </div>
-      <div class="flex justify-center border-r border-[var(--ui-light)]/20">
-        <ChannelVolumeStrip
-          label="Ambient"
-          value={ambienceMaster}
-          max={globalMaster}
-          color="#55dcf6"
-          onchange={(v: number) => (ambienceMaster = v)}
-        />
-      </div>
-      <div class="flex justify-center">
-        <ChannelVolumeStrip
-          label="SFX"
-          value={sfxMaster}
-          max={globalMaster}
-          color="#5fdc8c"
-          onchange={(v: number) => (sfxMaster = v)}
-        />
-      </div>
-      <div
-        class="flex justify-center bg-[var(--ui-dark)]/10 rounded-t-3xl border-l border-[var(--ui-light)]/50"
-      >
-        <ChannelVolumeStrip
-          label="Master"
-          value={globalMaster}
-          color="#ffffff"
-          onchange={(v: number) => (globalMaster = v)}
-        />
-      </div>
-    </div>
+    {/if}
   </div>
 </div>

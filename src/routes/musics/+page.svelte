@@ -229,27 +229,27 @@
     }
 </script>
 
-<div class="p-10 space-y-12 bg-transparent pb-20 max-w-6xl mx-auto">
+<div class="px-6 md:p-10 space-y-8 md:space-y-12 bg-transparent pb-20 max-w-6xl mx-auto">
     {#if currentView === "list"}
         <header
-            class="flex flex-col md:flex-row md:items-end justify-between border-b border-[var(--ui-light)] pb-10 gap-8"
+            class="flex flex-col md:flex-row md:items-end justify-between border-b border-[var(--ui-light)] pb-8 md:pb-10 gap-8"
         >
             <div class="space-y-6 flex-1">
                 <div>
-                    <h1 class="text-4xl font-black text-white tracking-tight">
+                    <h1 class="text-3xl md:text-4xl font-black text-white tracking-tight">
                         Biblioteca de <span class="text-[var(--music-color)]"
                             >Músicas</span
                         >
                     </h1>
                     <p
-                        class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
+                        class="text-[10px] md:text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
                     >
                         Importe e gerencie seus arquivos de áudio
                     </p>
                 </div>
 
                 <!-- Search Bar -->
-                <div class="relative max-w-md group">
+                <div class="relative w-full md:max-w-md group">
                     <input
                         type="text"
                         bind:value={searchQuery}
@@ -291,7 +291,7 @@
 
             <button
                 onclick={addMusic}
-                class="bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg shadow-[var(--music-color)]/10 flex items-center gap-2 whitespace-nowrap"
+                class="w-full md:w-auto bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg shadow-[var(--music-color)]/10 flex items-center justify-center gap-2 whitespace-nowrap"
             >
                 <svg
                     class="w-4 h-4"
@@ -316,83 +316,93 @@
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div
                     onclick={() => openEditor(track.id)}
-                    class="flex items-center gap-6 bg-[var(--ui-mid)] border border-[var(--ui-light)] p-4 rounded-2xl group transition-all duration-300 hover:border-[var(--music-color)]/30 cursor-pointer"
+                    class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 bg-[var(--ui-mid)] border border-[var(--ui-light)] p-4 sm:p-5 rounded-3xl group transition-all duration-300 hover:border-[var(--music-color)]/30 cursor-pointer {track.exists === false ? 'opacity-50 grayscale' : ''}"
                 >
-                    <button
-                        onclick={(e) => {
-                            e.stopPropagation();
-                            togglePlay(track);
-                        }}
-                        class="w-12 h-12 flex items-center justify-center rounded-xl transition-all active:scale-90 flex-shrink-0"
-                        aria-label={track.playing ? "Pausar" : "Reproduzir"}
-                        title={track.playing ? "Pausar" : "Reproduzir"}
-                        style="background-color: {track.playing
-                            ? '#ffffff'
-                            : 'var(--ui-light)'}; color: {track.playing
-                            ? 'var(--ui-dark)'
-                            : 'var(--text-dim)'};"
-                    >
-                        {#if track.playing}
-                            <svg
-                                fill="currentColor"
-                                class="w-5 h-5"
-                                viewBox="0 0 24 24"
-                                ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
-                                ></path></svg
-                            >
-                        {:else}
-                            <svg
-                                fill="currentColor"
-                                class="w-5 h-5 translate-x-0.5"
-                                viewBox="0 0 24 24"
-                                ><path d="M8 5v14l11-7z"></path></svg
-                            >
-                        {/if}
-                    </button>
-
-                    <div class="flex-grow min-w-0">
-                        <div class="flex items-center gap-3">
-                            <h3
-                                class="text-zinc-100 font-bold text-lg group-hover:text-[var(--music-color)] transition-colors"
-                            >
-                                {track.name}
-                            </h3>
-
-                            <div class="flex gap-1">
-                                {#if track.tags.includes("music") || track.tags.length === 0}
-                                    <div
-                                        class="w-1.5 h-1.5 rounded-full bg-[var(--music-color)]"
-                                        title="Pode ser usado em Música"
-                                    ></div>
-                                {/if}
-                                {#if track.tags.includes("ambience") || track.tags.length === 0}
-                                    <div
-                                        class="w-1.5 h-1.5 rounded-full bg-[var(--ambient-color)]"
-                                        title="Pode ser usado em Ambiência"
-                                    ></div>
-                                {/if}
-                                {#if track.tags.includes("sfx") || track.tags.length === 0}
-                                    <div
-                                        class="w-1.5 h-1.5 rounded-full bg-[var(--sfx-color)]"
-                                        title="Pode ser usado em SFX"
-                                    ></div>
-                                {/if}
-                            </div>
-                        </div>
-                        <p
-                            class="text-[10px] text-[var(--text-dim)] truncate mt-1 opacity-70"
+                    <div class="flex items-start sm:items-center gap-4 flex-grow min-w-0">
+                        <button
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                togglePlay(track);
+                            }}
+                            class="w-12 h-12 flex items-center justify-center rounded-2xl transition-all active:scale-90 flex-shrink-0 shadow-lg"
+                            aria-label={track.playing ? "Pausar" : "Reproduzir"}
+                            title={track.playing ? "Pausar" : "Reproduzir"}
+                            disabled={track.exists === false}
+                            style="background-color: {track.exists === false ? 'var(--ui-light)' : (track.playing ? '#ffffff' : 'var(--ui-light)')}; color: {track.playing ? 'var(--ui-dark)' : 'var(--text-dim)'}; cursor: {track.exists === false ? 'not-allowed' : 'pointer'};"
                         >
-                            {track.path}
-                        </p>
+                            {#if track.playing}
+                                <svg
+                                    fill="currentColor"
+                                    class="w-5 h-5"
+                                    viewBox="0 0 24 24"
+                                    ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
+                                    ></path></svg
+                                >
+                            {:else}
+                                <svg
+                                    fill="currentColor"
+                                    class="w-5 h-5 translate-x-0.5"
+                                    viewBox="0 0 24 24"
+                                    ><path d="M8 5v14l11-7z"></path></svg
+                                >
+                            {/if}
+                        </button>
+
+                        <div class="flex-grow min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <h3
+                                    class="text-zinc-100 font-bold text-lg group-hover:text-[var(--music-color)] transition-colors break-words overflow-hidden"
+                                >
+                                    {track.name}
+                                </h3>
+
+                                <div class="flex items-center gap-2">
+                                    {#if track.exists === false}
+                                        <div class="flex items-center gap-1.5 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-lg flex-shrink-0">
+                                            <svg class="w-3 h-3 text-red-400" fill="currentColor" viewBox="0 0 24 24">
+                                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"></path>
+                                            </svg>
+                                            <span class="text-[9px] text-red-400 font-bold uppercase tracking-widest">Erro de Arquivo</span>
+                                        </div>
+                                    {/if}
+
+                                    <div class="flex gap-1 flex-shrink-0">
+                                        {#if track.tags.includes("music") || track.tags.length === 0}
+                                            <div
+                                                class="w-1.5 h-1.5 rounded-full bg-[var(--music-color)] shadow-[0_0_8px_var(--music-color)]"
+                                                title="Pode ser usado em Música"
+                                            ></div>
+                                        {/if}
+                                        {#if track.tags.includes("ambience") || track.tags.length === 0}
+                                            <div
+                                                class="w-1.5 h-1.5 rounded-full bg-[var(--ambient-color)] shadow-[0_0_8px_var(--ambient-color)]"
+                                                title="Pode ser usado em Ambiência"
+                                            ></div>
+                                        {/if}
+                                        {#if track.tags.includes("sfx") || track.tags.length === 0}
+                                            <div
+                                                class="w-1.5 h-1.5 rounded-full bg-[var(--sfx-color)] shadow-[0_0_8px_var(--sfx-color)]"
+                                                title="Pode ser usado em SFX"
+                                            ></div>
+                                        {/if}
+                                    </div>
+                                </div>
+                            </div>
+                            <p
+                                class="text-[10px] text-[var(--text-dim)] break-all opacity-60 leading-relaxed max-w-2xl"
+                            >
+                                {track.path}
+                            </p>
+                        </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center justify-end gap-2 border-t border-white/5 sm:border-0 pt-3 sm:pt-0 shrink-0">
                         <button
                             onclick={(e) => {
                                 e.stopPropagation();
                                 requestRemoveTrack(track.id);
                             }}
-                            class="p-3 text-[var(--text-dim)] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                            class="p-3 text-[var(--text-dim)] hover:text-red-400 transition-colors opacity-100 sm:opacity-0 group-hover:opacity-100"
                             title="Remover música"
                         >
                             <svg

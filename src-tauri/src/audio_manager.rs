@@ -4,6 +4,8 @@ use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
+use std::num::NonZero;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -20,7 +22,7 @@ impl From<std::io::Error> for AudioError {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AudioChannel {
     Music,
     Ambience,
@@ -33,6 +35,9 @@ pub struct Track {
     pub loop_enabled: bool,
     pub duration: Duration,
     pub seek_offset_ms: u64,
+    pub spectrum_data: Arc<Mutex<Vec<f32>>>,
+    pub loop_queued: bool,
+    pub last_pos_ms: u64,
 }
 
 #[derive(serde::Serialize, Debug, Clone)]
@@ -41,6 +46,7 @@ pub struct TrackStatus {
     pub duration_ms: u64,
     pub is_playing: bool,
     pub is_looping: bool,
+    pub spectrum: Vec<f32>,
 }
 
 pub struct AudioManager {
@@ -91,6 +97,7 @@ impl AudioManager {
                         .map_err(|_| AudioError::DecoderError)?;
 
                     let source = source.track_position();
+                    let source = SpectrumSamples::new(source, track.spectrum_data.clone());
                     track.player.append(source);
                     track.seek_offset_ms = 0;
                 }
@@ -108,6 +115,9 @@ impl AudioManager {
         // Wrap with track_position() for get_pos() to work reliably on the track
         let source = source.track_position();
 
+        let spectrum_data = Arc::new(Mutex::new(Vec::new()));
+        let source = SpectrumSamples::new(source, spectrum_data.clone());
+
         let player = Player::connect_new(&self._sink_handle.mixer());
         player.append(source);
 
@@ -117,6 +127,9 @@ impl AudioManager {
             loop_enabled: false,
             duration,
             seek_offset_ms: 0,
+            spectrum_data,
+            loop_queued: false,
+            last_pos_ms: 0,
         };
 
         // Apply current volume
@@ -125,9 +138,8 @@ impl AudioManager {
             AudioChannel::Ambience => self.ambience_volume,
             AudioChannel::Sfx => self.sfx_volume,
         };
-        track
-            .player
-            .set_volume(track.volume * channel_vol * self.master_volume);
+        let final_vol = track.volume.min(channel_vol).min(self.master_volume);
+        track.player.set_volume(final_vol);
 
         match channel {
             AudioChannel::Music => {
@@ -170,9 +182,8 @@ impl AudioManager {
 
         if let Some(track) = self.get_mut_channel(&channel).get_mut(&path) {
             track.volume = volume;
-            track
-                .player
-                .set_volume(track.volume * channel_vol * master_vol);
+            let final_vol = track.volume.min(channel_vol).min(master_vol);
+            track.player.set_volume(final_vol);
         }
     }
 
@@ -183,16 +194,72 @@ impl AudioManager {
         }
     }
 
-    pub fn get_track_status(&self, path: &str, channel: AudioChannel) -> Option<TrackStatus> {
+    pub fn get_track_status(&mut self, path: &str, channel: AudioChannel) -> Option<TrackStatus> {
         let path = normalize_path(path);
-        self.get_channel(&channel).get(&path).map(|track| {
-            let current_pos = track.player.get_pos().as_millis() as u64;
-            TrackStatus {
-                position_ms: track.seek_offset_ms + current_pos,
-                duration_ms: track.duration.as_millis() as u64,
-                is_playing: !track.player.is_paused() && !track.player.empty(),
-                is_looping: track.loop_enabled,
+
+        let master_vol = self.master_volume;
+        let channel_vol = match &channel {
+            AudioChannel::Music => self.music_volume,
+            AudioChannel::Ambience => self.ambience_volume,
+            AudioChannel::Sfx => self.sfx_volume,
+        };
+
+        let tracks = self.get_mut_channel(&channel);
+        let track = tracks.get_mut(&path)?;
+        eprint!(""); // Dummy for borrow
+
+        let current_pos = track.player.get_pos().as_millis() as u64;
+        let duration_ms = track.duration.as_millis() as u64;
+
+        // PROACTIVE LOOP: If we are near the end and looping is enabled, enqueue the next source
+        // This creates gapless transitions because Rodio starts the next source immediately.
+        if track.loop_enabled && !track.loop_queued && current_pos + 500 > duration_ms {
+            if let Ok(file) = File::open(&path) {
+                if let Ok(source) = Decoder::try_from(BufReader::new(file)) {
+                    // Buffer small ambient files to RAM for zero-latency looping
+                    let source = source.buffered();
+                    let source = source.track_position();
+                    let source = SpectrumSamples::new(source, track.spectrum_data.clone());
+                    track.player.append(source);
+                    track.loop_queued = true;
+                    eprintln!("[DEBUG] Proactive loop enqueued for: {}", path);
+                }
             }
+        }
+
+        // DETECT TRANSITION: If position jumps back to 0, we've moved to the next enqueued source
+        if track.loop_queued && current_pos < track.last_pos_ms && current_pos < 1000 {
+            track.loop_queued = false;
+            track.seek_offset_ms = 0;
+            eprintln!("[DEBUG] Transition to next loop detected for: {}", path);
+        }
+
+        // FALLBACK: If somehow it still ends (e.g. proactive failed or loop just enabled)
+        if track.player.empty() && track.loop_enabled {
+            if let Ok(file) = File::open(&path) {
+                if let Ok(source) = Decoder::try_from(BufReader::new(file)) {
+                    let source = source.buffered();
+                    let source = source.track_position();
+                    let source = SpectrumSamples::new(source, track.spectrum_data.clone());
+                    track.player.append(source);
+                    track.player.set_volume(track.volume.min(channel_vol).min(master_vol));
+                    track.player.play();
+                    track.seek_offset_ms = 0;
+                    track.loop_queued = false;
+                    eprintln!("[DEBUG] Fallback reactive loop triggered for: {}", path);
+                }
+            }
+        }
+
+        track.last_pos_ms = current_pos;
+        let spectrum = analyze_spectrum(&track.spectrum_data.lock().unwrap());
+
+        Some(TrackStatus {
+            position_ms: track.seek_offset_ms + current_pos,
+            duration_ms: duration_ms,
+            is_playing: !track.player.is_paused() && !track.player.empty(),
+            is_looping: track.loop_enabled,
+            spectrum,
         })
     }
 
@@ -234,10 +301,13 @@ impl AudioManager {
             track_vol
         );
 
-        // 2. Create fresh player (no self borrow active here!)
+        // 2. Fresh spectrum data
+        let spectrum_data = Arc::new(Mutex::new(Vec::new()));
+
+        // 3. Create fresh player (no self borrow active here!)
         let new_player = Player::connect_new(&self._sink_handle.mixer());
 
-        // 3. Open and seek source
+        // 4. Open and seek source
         let file = File::open(&path).map_err(|e| {
             let err = format!("IO error opening {}: {}", path, e);
             eprintln!("[ERROR] {}", err);
@@ -261,16 +331,21 @@ impl AudioManager {
 
         // Wrap for position tracking
         let source = source.track_position();
+        let source = SpectrumSamples::new(source, spectrum_data.clone());
 
         // 4. Setup new player
         new_player.append(source);
-        new_player.set_volume(track_vol * channel_vol * master_vol);
+        let final_vol = track_vol.min(channel_vol).min(master_vol);
+        new_player.set_volume(final_vol);
         new_player.play();
 
         // 5. Update track state - re-borrowing self here is fine
         if let Some(track) = self.get_mut_channel(&channel).get_mut(&path) {
             track.player = new_player;
+            track.spectrum_data = spectrum_data;
             track.seek_offset_ms = position_ms;
+            track.loop_queued = false;
+            track.last_pos_ms = 0;
             eprintln!("[DEBUG] Seek SUCCESSFUL: {}", path);
         }
 
@@ -293,23 +368,50 @@ impl AudioManager {
 
     fn update_all_volumes(&mut self) {
         let mv = self.master_volume;
-
-        let music_vol = self.music_volume;
         for track in self.music_tracks.values_mut() {
-            track.player.set_volume(track.volume * music_vol * mv);
+            track
+                .player
+                .set_volume(track.volume.min(self.music_volume).min(mv));
         }
-
-        let ambient_vol = self.ambience_volume;
         for track in self.ambience_tracks.values_mut() {
-            track.player.set_volume(track.volume * ambient_vol * mv);
+            track
+                .player
+                .set_volume(track.volume.min(self.ambience_volume).min(mv));
         }
-
-        let sfx_vol = self.sfx_volume;
         for track in self.sfx_tracks.values_mut() {
-            track.player.set_volume(track.volume * sfx_vol * mv);
+            track
+                .player
+                .set_volume(track.volume.min(self.sfx_volume).min(mv));
         }
     }
 
+    pub fn get_global_spectrum(&mut self) -> HashMap<AudioChannel, Vec<f32>> {
+        let mut result = HashMap::new();
+        let channels = [
+            AudioChannel::Music,
+            AudioChannel::Ambience,
+            AudioChannel::Sfx,
+        ];
+
+        for chan in channels {
+            let mut aggregated = vec![0.0; BINS];
+            let tracks = self.get_mut_channel(&chan);
+            for track in tracks.values_mut() {
+                if !track.player.is_paused() && !track.player.empty() {
+                    let s = analyze_spectrum(&track.spectrum_data.lock().unwrap());
+                    for (i, val) in s.iter().enumerate() {
+                        if i < BINS {
+                            aggregated[i] += val;
+                        }
+                    }
+                }
+            }
+            result.insert(chan, aggregated);
+        }
+        result
+    }
+
+    #[allow(dead_code)]
     fn get_channel(&self, channel: &AudioChannel) -> &HashMap<String, Track> {
         match channel {
             AudioChannel::Music => &self.music_tracks,
@@ -434,4 +536,92 @@ mod tests {
         assert_eq!(normalize_path(p1), normalize_path(p2));
         assert_eq!(normalize_path(p1), "c:/music/track.mp3");
     }
+}
+
+// --- FFT & Spectrum Analysis ---
+
+use spectrum_analyzer::scaling::divide_by_N;
+use spectrum_analyzer::windows::hann_window;
+use spectrum_analyzer::{samples_fft_to_spectrum, FrequencyLimit};
+
+const FFT_SIZE: usize = 1024;
+const BINS: usize = 24;
+
+pub struct SpectrumSamples<S> {
+    inner: S,
+    buffer: Arc<Mutex<Vec<f32>>>,
+}
+
+impl<S: Source<Item = f32>> SpectrumSamples<S> {
+    pub fn new(source: S, buffer: Arc<Mutex<Vec<f32>>>) -> Self {
+        Self {
+            inner: source,
+            buffer,
+        }
+    }
+}
+
+impl<S: Source<Item = f32>> Iterator for SpectrumSamples<S> {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        let sample = self.inner.next()?;
+        let mut buf = self.buffer.lock().unwrap();
+        buf.push(sample);
+        if buf.len() > FFT_SIZE {
+            buf.remove(0);
+        }
+        Some(sample)
+    }
+}
+
+impl<S: Source<Item = f32>> Source for SpectrumSamples<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        self.inner.current_span_len()
+    }
+    fn channels(&self) -> NonZero<u16> {
+        self.inner.channels()
+    }
+    fn sample_rate(&self) -> NonZero<u32> {
+        self.inner.sample_rate()
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        self.inner.total_duration()
+    }
+}
+
+fn analyze_spectrum(samples: &[f32]) -> Vec<f32> {
+    if samples.len() < FFT_SIZE {
+        return vec![0.0; BINS];
+    }
+
+    let hann_window = hann_window(samples);
+    let spectrum_result = samples_fft_to_spectrum(
+        &hann_window,
+        44100, // Assumption
+        FrequencyLimit::Range(20.0, 20000.0),
+        Some(&divide_by_N),
+    );
+
+    let mut bins = vec![0.0; BINS];
+    if let Ok(spectrum) = spectrum_result {
+        let data = spectrum.data();
+        let len = data.len();
+
+        for i in 0..BINS {
+            // Logarithmic mapping: more bins for lower frequencies, but also ensuring we cover the whole range
+            let start_pct = (i as f32 / BINS as f32).powf(2.0);
+            let end_pct = ((i + 1) as f32 / BINS as f32).powf(2.0);
+
+            let start = (start_pct * len as f32) as usize;
+            let end = (end_pct * len as f32) as usize;
+
+            if end > start && end <= len {
+                let chunk = &data[start..end];
+                let sum: f32 = chunk.iter().map(|(_f, v)| v.val()).sum();
+                // Normalized average * gain
+                bins[i] = (sum / (end - start) as f32).sqrt() * 1.5;
+            }
+        }
+    }
+    bins
 }

@@ -31,7 +31,12 @@
     let previewVolume = $state(0.7);
     let isDragging = $state(false);
     let lastSeekTime = $state(0);
+    let spectrum = $state<number[]>(Array(24).fill(0));
     let interval: any;
+
+    let isSpectrumActive = $derived.by(() => {
+        return spectrum.some(v => v > 0.005);
+    });
 
     async function togglePreview() {
         if (isPlaying) {
@@ -52,23 +57,18 @@
 
     async function seek(e: any) {
         const pos = parseInt(e.currentTarget.value);
-        console.warn(
-            `[MusicEditor] SEEK START: pos=${pos}ms path=${track.path}`,
-        );
         position = pos;
         isDragging = false;
         lastSeekTime = Date.now();
 
         try {
-            const result = await invoke("seek_audio", {
+            await invoke("seek_audio", {
                 path: track.path,
                 channel: "music",
                 position_ms: pos,
             });
-            console.warn(`[MusicEditor] SEEK SUCCESS: result=${result}`);
 
             if (!isPlaying) {
-                console.log("[MusicEditor] Auto-playing preview after seek");
                 await togglePreview();
             }
         } catch (err) {
@@ -80,31 +80,15 @@
     }
 
     onMount(async () => {
-        // Prepare audio in backend to allow immediate seeking and duration fetching
         try {
             await invoke("load_audio", { path: track.path, channel: "music" });
-        } catch (e) {
-            console.error("Failed to load audio:", e);
-        }
+        } catch (e) {}
 
-        // Fetch real duration immediately to enable the seek bar before playback
         try {
             const durationMs = await invoke<number>("get_audio_duration", {
                 path: track.path,
             });
             if (durationMs > 0) duration = durationMs;
-        } catch (e) {}
-
-        // Initial sync for position
-        try {
-            const status: any = await invoke("get_track_status", {
-                path: track.path,
-                channel: "music",
-            });
-            if (status) {
-                position = status.position_ms;
-                if (status.duration_ms > 0) duration = status.duration_ms;
-            }
         } catch (e) {}
     });
 
@@ -113,7 +97,6 @@
     }
 
     function onDragEnd() {
-        // We let seek handle the isDragging reset to be safer
     }
 
     async function updateVolume() {
@@ -142,7 +125,7 @@
     $effect(() => {
         interval = setInterval(
             async () => {
-                if (isDragging || Date.now() - lastSeekTime < 2000) return;
+                if (isDragging || Date.now() - lastSeekTime < 1000) return;
                 try {
                     const status: any = await invoke("get_track_status", {
                         path: track.path,
@@ -152,16 +135,19 @@
                         position = status.position_ms;
                         duration = status.duration_ms;
                         if (!status.is_playing && isPlaying) isPlaying = false;
+                        
+                        if (status.spectrum) {
+                            spectrum = status.spectrum;
+                        }
                     }
                 } catch (e) {}
             },
-            isPlaying ? 100 : 500,
+            isPlaying ? 50 : 500,
         );
         return () => clearInterval(interval);
     });
 
     onDestroy(async () => {
-        // ALWAYS try to stop preview on "music" channel if it was active
         await invoke("stop_audio", { path: track.path, channel: "music" });
     });
 
@@ -253,18 +239,24 @@
             </div>
 
             <div class="flex flex-col items-center gap-10 py-6">
-                <!-- Visualizer Placeholder (Simplified) -->
-                <div
-                    class="flex items-end gap-1.5 h-32 w-full px-10 opacity-60"
-                >
-                    {#each Array(20) as _, i}
-                        <div
-                            class="flex-1 bg-white rounded-t-full transition-all duration-300"
-                            style="height: {isPlaying
-                                ? 20 + Math.random() * 80 + '%'
-                                : '4px'}; opacity: {0.3 + (i / 20) * 0.7}"
-                        ></div>
-                    {/each}
+                <!-- Real-time Visualizer -->
+                <div class="flex items-end gap-1.5 h-32 w-full px-4 overflow-hidden">
+                    {#if isSpectrumActive}
+                        {#each spectrum as amplitude, i}
+                            <div
+                                class="flex-1 bg-white rounded-t-full transition-all duration-75"
+                                style="height: {Math.min(100, amplitude * 350)}%; opacity: {0.4 + (i / 24) * 0.6}"
+                            ></div>
+                        {/each}
+                    {:else}
+                        <!-- Fallback visualizer -->
+                        {#each Array(24) as _, i}
+                            <div
+                                class="flex-1 bg-white/20 rounded-t-full animate-visualizer"
+                                style="animation-delay: {i * 0.05}s; height: {isPlaying ? '15%' : '4px'}"
+                            ></div>
+                        {/each}
+                    {/if}
                 </div>
 
                 <div class="w-full space-y-4">
@@ -485,3 +477,13 @@
         </div>
     </div>
 </div>
+
+<style>
+    @keyframes visualizer {
+        0%, 100% { transform: scaleY(0.8); }
+        50% { transform: scaleY(1.2); }
+    }
+    .animate-visualizer {
+        animation: visualizer 2s ease-in-out infinite;
+    }
+</style>

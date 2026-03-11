@@ -26,4 +26,37 @@ body {
   font-family: 'Outfit', sans-serif;
 }
 
-/* Custom horizontal/vertical range styles will go here or in component-specific styles */
+/* Custom Scrollbars */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--ui-light);
+  border-radius: 10px;
+}
+
+/* Apply globally to main scrolling containers */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-light) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ui-light);
+  border-radius: 10px;
+}

@@ -71,7 +71,7 @@ fn load_audio(state: State<AppState>, path: String, channel: String) -> Result<(
 
 #[tauri::command(rename_all = "snake_case")]
 fn get_track_status(state: State<AppState>, path: String, channel: String) -> Option<TrackStatus> {
-    let manager = state.audio_manager.lock().unwrap();
+    let mut manager = state.audio_manager.lock().unwrap();
     let audio_channel = map_channel(&channel)?;
     manager.get_track_status(&path, audio_channel)
 }
@@ -108,6 +108,25 @@ fn set_channel_volume(state: State<AppState>, channel: String, volume: f32) {
     if let Some(audio_channel) = map_channel(&channel) {
         manager.set_channel_volume(audio_channel, volume);
     }
+}
+
+#[tauri::command]
+fn get_global_spectrum(
+    state: State<AppState>,
+) -> std::collections::HashMap<String, Vec<f32>> {
+    let mut manager = state.audio_manager.lock().unwrap();
+    let spectrum = manager.get_global_spectrum();
+    let mut result = std::collections::HashMap::new();
+    for (chan, data) in spectrum {
+        let key = match chan {
+            AudioChannel::Music => "music",
+            AudioChannel::Ambience => "ambience",
+            AudioChannel::Sfx => "sfx",
+        }
+        .to_string();
+        result.insert(key, data);
+    }
+    result
 }
 
 #[tauri::command]
@@ -160,7 +179,8 @@ pub fn run() {
             set_channel_volume,
             check_path_exists,
             get_audio_duration,
-            load_audio
+            load_audio,
+            get_global_spectrum
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

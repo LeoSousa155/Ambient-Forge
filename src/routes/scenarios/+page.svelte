@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import { invoke } from "@tauri-apps/api/core";
     import { Store } from "@tauri-apps/plugin-store";
     import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
 
@@ -8,6 +9,7 @@
         name: string;
         path: string;
         channel: "music" | "ambience" | "sfx";
+        exists?: boolean;
         tags?: string[];
     }
 
@@ -47,6 +49,30 @@
         scenarios.find((s) => s.id === editingScenarioId),
     );
 
+    const hasMissingTracks = (scenario: Scenario) => {
+        const allIds = [
+            ...(scenario.musicIds || []),
+            ...(scenario.ambientIds || []),
+            ...(scenario.sfxIds || []),
+        ];
+        return allIds.some(
+            (id) => tracks.find((t) => t.id === id)?.exists === false,
+        );
+    };
+
+    async function verifyTracks() {
+        if (tracks.length === 0) return;
+        const potentialUpdates = await Promise.all(
+            tracks.map(async (t) => {
+                const exists = await invoke<boolean>("check_path_exists", {
+                    path: t.path,
+                });
+                return { ...t, exists };
+            }),
+        );
+        tracks = potentialUpdates;
+    }
+
     const filteredTracksForEditor = $derived(
         tracks.filter((t) => {
             const matchesQuery = t.name
@@ -68,6 +94,7 @@
                     ...t,
                     tags: t.tags || [],
                 }));
+                await verifyTracks();
             }
 
             scenariosStore = await Store.load("scenarios.json", {
@@ -172,50 +199,51 @@
     }
 </script>
 
-<div class="p-10 space-y-12 bg-transparent pb-20 max-w-6xl mx-auto text-white">
+<div class="px-6 md:p-10 space-y-8 md:space-y-12 bg-transparent pb-20 max-w-6xl mx-auto text-white">
     {#if currentView === "list"}
         <header
-            class="flex items-end justify-between border-b border-[var(--ui-light)] pb-10"
+            class="flex flex-col md:flex-row md:items-end justify-between border-b border-[var(--ui-light)] pb-10 gap-8"
         >
-            <div>
-                <h1 class="text-4xl font-black tracking-tight">
-                    Gestão de <span class="text-[var(--music-color)]"
-                        >Cenários</span
-                    >
-                </h1>
-                <div class="flex flex-col gap-6 mt-6">
+            <div class="space-y-6 flex-1">
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-black tracking-tight">
+                        Gestão de <span class="text-[var(--music-color)]"
+                            >Cenários</span
+                        >
+                    </h1>
                     <p
-                        class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)]"
+                        class="text-[10px] md:text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
                     >
                         Agrupe várias trilhas para cada cena
                     </p>
+                </div>
 
-                    <!-- Search Bar -->
-                    <div class="relative max-w-md group">
-                        <input
-                            type="text"
-                            bind:value={searchQuery}
-                            placeholder="Procurar cenários..."
-                            class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-white placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
-                        />
-                        <svg
-                            class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-dim)] group-focus-within:text-[var(--music-color)] transition-colors"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            ><path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                            ></path></svg
-                        >
-                    </div>
+                <!-- Search Bar -->
+                <div class="relative w-full md:max-w-md group">
+                    <input
+                        type="text"
+                        bind:value={searchQuery}
+                        placeholder="Procurar cenários..."
+                        class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-white placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
+                    />
+                    <svg
+                        class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-dim)] group-focus-within:text-[var(--music-color)] transition-colors"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        ><path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                        ></path></svg
+                    >
                 </div>
             </div>
+
             <button
                 onclick={addScenario}
-                class="bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg flex items-center gap-2"
+                class="w-full md:w-auto bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
             >
                 <svg
                     class="w-4 h-4"
@@ -244,11 +272,21 @@
                 >
                     <div class="relative z-10 space-y-6">
                         <div class="flex justify-between items-start">
-                            <h3
-                                class="text-xl font-black group-hover:text-[var(--music-color)] transition-colors"
-                            >
-                                {scenario.name}
-                            </h3>
+                            <div>
+                                <h3
+                                    class="text-xl font-black group-hover:text-[var(--music-color)] transition-colors"
+                                >
+                                    {scenario.name}
+                                </h3>
+                                {#if hasMissingTracks(scenario)}
+                                    <div class="flex items-center gap-1.5 mt-2 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-lg w-fit">
+                                        <svg class="w-3 h-3 text-red-400" fill="currentColor" viewBox="0 0 24 24">
+                                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"></path>
+                                        </svg>
+                                        <span class="text-[9px] text-red-300 font-bold uppercase tracking-widest">Arquivos Ausentes</span>
+                                    </div>
+                                {/if}
+                            </div>
                             <button
                                 onclick={(e) => {
                                     e.stopPropagation();
@@ -514,6 +552,7 @@
                                     class="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar"
                                 >
                                     {#each ids as mid}
+                                        {@const track = tracks.find((t) => t.id === mid)}
                                         <div
                                             class="flex items-center justify-between bg-[var(--ui-dark)] p-5 rounded-2xl border border-[var(--ui-light)]/50 group/item hover:border-white/20 transition-all"
                                         >
@@ -521,12 +560,12 @@
                                                 class="flex items-center gap-4 min-w-0"
                                             >
                                                 <span
-                                                    class="text-xs font-bold truncate pr-4"
-                                                    >{tracks.find(
-                                                        (t) => t.id === mid,
-                                                    )?.name ||
-                                                        "Desconhecido"}</span
+                                                    class="text-xs font-bold truncate pr-4 {track?.exists === false ? 'text-red-400 opacity-60' : ''}"
+                                                    >{track?.name || "Desconhecido"}</span
                                                 >
+                                                {#if track?.exists === false}
+                                                    <span class="text-[8px] bg-red-500/20 text-red-500 px-1.5 py-0.5 rounded uppercase font-black shrink-0">Ausente</span>
+                                                {/if}
                                             </div>
                                             <button
                                                 onclick={() =>
@@ -603,24 +642,30 @@
                                         {#each availableTracksForChannel as track}
                                             <button
                                                 onclick={() => {
-                                                    addTrackToScenario(
-                                                        currentScenario,
-                                                        type as any,
-                                                        track.id,
-                                                    );
+                                                    if (track.exists !== false) {
+                                                        addTrackToScenario(
+                                                            currentScenario,
+                                                            type as any,
+                                                            track.id,
+                                                        );
+                                                    }
                                                 }}
-                                                class="w-full text-left p-4 rounded-xl hover:bg-white/5 transition-all flex items-center justify-between group/add"
+                                                disabled={track.exists === false}
+                                                class="w-full text-left p-4 rounded-xl hover:bg-white/5 transition-all flex items-center justify-between group/add {track.exists === false ? 'opacity-40 grayscale pointer-events-none' : ''}"
                                             >
                                                 <div
                                                     class="flex items-center gap-4 min-w-0"
                                                 >
                                                     <div
-                                                        class="w-2 h-2 rounded-full bg-[var(--text-dim)] group-hover/add:bg-[var(--music-color)] transition-all"
+                                                        class="w-2 h-2 rounded-full {track.exists === false ? 'bg-red-500' : 'bg-[var(--text-dim)] group-hover/add:bg-[var(--music-color)]'} transition-all"
                                                     ></div>
                                                     <span
-                                                        class="text-xs font-bold truncate text-[var(--text-dim)] group-hover/add:text-white transition-colors"
+                                                        class="text-xs font-bold truncate {track.exists === false ? 'text-red-400' : 'text-[var(--text-dim)] group-hover/add:text-white'} transition-colors"
                                                         >{track.name}</span
                                                     >
+                                                    {#if track.exists === false}
+                                                        <span class="text-[8px] bg-red-500/20 text-red-500 px-1.5 py-0.5 rounded uppercase font-black shrink-0">Ausente</span>
+                                                    {/if}
                                                 </div>
                                                 <div
                                                     class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center opacity-0 group-hover/add:opacity-100 transition-all"

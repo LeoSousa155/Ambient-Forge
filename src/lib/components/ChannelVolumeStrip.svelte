@@ -3,14 +3,14 @@
         label: string;
         value: number;
         color: string;
-        max?: number;
+        cap?: number; // Visual limit from master
         onchange: (val: number) => void;
     }
     let {
         label,
         value = $bindable(),
         color,
-        max = 1.0,
+        cap = 1.0,
         onchange,
     }: Props = $props();
 
@@ -25,7 +25,7 @@
 
         // Calculate 0..1 from bottom (volume is usually 0 at bottom, 1 at top)
         let newValue = 1 - offsetY / rect.height;
-        newValue = Math.max(0, Math.min(max, newValue));
+        newValue = Math.max(0, Math.min(1.0, newValue));
 
         value = newValue;
         onchange(value);
@@ -84,10 +84,18 @@
 
         <!-- Effective Volume Layer (Clamped by Master) -->
         <div
-            class="absolute bottom-0 w-full rounded-2xl shadow-inner transition-all duration-300"
-            style="height: {Math.min(value, max) *
+            class="absolute bottom-0 w-full rounded-2xl shadow-inner transition-all duration-300 z-10"
+            style="height: {Math.min(value, cap) *
                 100}%; background: linear-gradient(to top, {color}cc, {color}); box-shadow: 0 0 20px {color}44;"
         ></div>
+
+        <!-- Cap Indicator (Dashed line) -->
+        {#if cap < 1.0}
+            <div 
+                class="absolute left-0 right-0 h-px border-b border-dashed border-white/60 z-20 pointer-events-none"
+                style="bottom: {cap * 100}%"
+            ></div>
+        {/if}
 
         <!-- The Handle (The Fader Cap) -->
         <div
