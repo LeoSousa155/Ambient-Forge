@@ -210,10 +210,11 @@ impl AudioManager {
 
         let current_pos = track.player.get_pos().as_millis() as u64;
         let duration_ms = track.duration.as_millis() as u64;
+        let total_pos = track.seek_offset_ms + current_pos;
 
         // PROACTIVE LOOP: If we are near the end and looping is enabled, enqueue the next source
         // This creates gapless transitions because Rodio starts the next source immediately.
-        if track.loop_enabled && !track.loop_queued && current_pos + 500 > duration_ms {
+        if track.loop_enabled && !track.loop_queued && total_pos + 500 > duration_ms {
             if let Ok(file) = File::open(&path) {
                 if let Ok(source) = Decoder::try_from(BufReader::new(file)) {
                     // Buffer small ambient files to RAM for zero-latency looping

@@ -43,7 +43,7 @@
                 if (
                     !track.path ||
                     isDragging ||
-                    Date.now() - lastSeekTime < 500
+                    Date.now() - lastSeekTime < 200
                 )
                     return;
                 try {
