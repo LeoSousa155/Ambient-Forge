@@ -85,10 +85,13 @@
         }
     });
 
-    // Periodic sync of library play states
+    // Periodic sync of library play states and file existence
     $effect(() => {
         const interval = setInterval(
             async () => {
+                // Verify track existence periodically
+                await verifyTracks();
+
                 const updated = [...tracks];
                 let changed = false;
 
@@ -118,7 +121,7 @@
                     tracks = updated;
                 }
             },
-            tracks.some((t) => t.playing) ? 100 : 800,
+            tracks.some((t) => t.playing) ? 800 : 3000,
         );
         return () => clearInterval(interval);
     });

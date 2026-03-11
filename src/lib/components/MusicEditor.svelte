@@ -217,7 +217,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
         <!-- Player Section -->
         <div
-            class="space-y-8 bg-[var(--ui-mid)] p-10 rounded-[2.5rem] border border-[var(--ui-light)]"
+            class="space-y-8 bg-[var(--ui-mid)] p-10 rounded-[2.5rem] border border-[var(--ui-light)] min-h-[400px] flex flex-col"
         >
             <div class="flex items-center justify-between">
                 <h3
@@ -227,131 +227,165 @@
                 </h3>
                 <div class="flex items-center gap-2">
                     <div
-                        class="w-2 h-2 rounded-full {isPlaying
+                        class="w-2 h-2 rounded-full {track.exists === false ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.5)]' : (isPlaying
                             ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)] animate-pulse'
-                            : 'bg-zinc-600'}"
+                            : 'bg-zinc-600')}"
                     ></div>
                     <span
                         class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)]"
-                        >{isPlaying ? "Reproduzindo" : "Parado"}</span
+                        >{track.exists === false ? "Erro de Ficheiro" : (isPlaying ? "Reproduzindo" : "Parado")}</span
                     >
                 </div>
             </div>
 
-            <div class="flex flex-col items-center gap-10 py-6">
-                <!-- Real-time Visualizer -->
-                <div class="flex items-end gap-1.5 h-32 w-full px-4 overflow-hidden">
-                    {#if isSpectrumActive}
-                        {#each spectrum as amplitude, i}
-                            <div
-                                class="flex-1 bg-[var(--text-main)] rounded-t-full transition-all duration-75"
-                                style="height: {Math.min(100, amplitude * 350)}%; opacity: {0.4 + (i / 24) * 0.6}"
-                            ></div>
-                        {/each}
-                    {:else}
-                        <!-- Fallback visualizer -->
-                        {#each Array(24) as _, i}
-                            <div
-                                class="flex-1 bg-[var(--text-main)]/20 rounded-t-full animate-visualizer"
-                                style="animation-delay: {i * 0.05}s; height: {isPlaying ? '15%' : '4px'}"
-                            ></div>
-                        {/each}
-                    {/if}
-                </div>
-
-                <div class="w-full space-y-4">
-                    <div class="flex items-center gap-4">
-                        <span
-                            class="text-[10px] font-mono text-[var(--text-dim)] w-10"
-                            >{formatTime(position)}</span
-                        >
-                        <div
-                            class="flex-1 relative h-1.5 bg-[var(--ui-dark)] rounded-full overflow-hidden group"
-                        >
-                            <div
-                                class="absolute left-0 h-full bg-[var(--text-main)] opacity-80 {isDragging
-                                    ? ''
-                                    : 'transition-all duration-[400ms] linear'}"
-                                style="width: {duration > 0
-                                    ? (position / duration) * 100
-                                    : 0}%"
-                            ></div>
-                            <input
-                                type="range"
-                                min="0"
-                                max={duration}
-                                bind:value={position}
-                                oninput={handleInput}
-                                onmousedown={onDragStart}
-                                onmouseup={onDragEnd}
-                                onchange={seek}
-                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                            />
-                        </div>
-                        <span
-                            class="text-[10px] font-mono text-[var(--text-dim)] w-10 text-right"
-                            >{formatTime(duration)}</span
-                        >
+            {#if track.exists === false}
+                <div class="flex-1 flex flex-col items-center justify-center text-center space-y-8 px-4 animate-in fade-in zoom-in duration-500">
+                    <div class="w-24 h-24 bg-red-400/10 rounded-full flex items-center justify-center text-red-400 border-2 border-dashed border-red-400/30">
+                        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <h4 class="text-xl font-bold text-[var(--text-main)]">Ficheiro não encontrado</h4>
+                        <p class="text-sm text-[var(--text-dim)] max-w-sm mx-auto leading-relaxed">
+                            Não conseguimos localizar o áudio. O ficheiro original pode ter sido movido ou renomeado.
+                        </p>
                     </div>
 
-                    <div class="flex items-center justify-center gap-10 pt-4">
-                        <button
-                            onclick={togglePreview}
-                            aria-label={isPlaying
-                                ? "Pausar preview"
-                                : "Reproduzir preview"}
-                            title={isPlaying
-                                ? "Pausar preview"
-                                : "Reproduzir preview"}
-                            class="w-20 h-20 flex items-center justify-center bg-[var(--text-main)] text-[var(--ui-dark)] rounded-3xl shadow-2xl hover:scale-105 active:scale-95 transition-all"
-                        >
-                            {#if isPlaying}
-                                <svg
-                                    class="w-8 h-8"
-                                    fill="currentColor"
-                                    viewBox="0 0 24 24"
-                                    ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
-                                    ></path></svg
-                                >
-                            {:else}
-                                <svg
-                                    class="w-8 h-8 translate-x-1"
-                                    fill="currentColor"
-                                    viewBox="0 0 24 24"
-                                    ><path d="M8 5v14l11-7z"></path></svg
-                                >
-                            {/if}
-                        </button>
+                    <div class="w-full space-y-3 bg-[var(--ui-dark)]/50 p-6 rounded-3xl border border-red-500/10">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] mb-2">Sugestões de solução:</p>
+                        <div class="flex flex-col gap-3 text-left">
+                            <div class="flex items-start gap-3">
+                                <div class="w-5 h-5 rounded-full bg-red-400/20 flex items-center justify-center text-[10px] font-bold text-red-400 shrink-0 mt-0.5">1</div>
+                                <p class="text-xs text-[var(--text-dim)]">Coloque o ficheiro novamente na pasta original:</p>
+                            </div>
+                            <div class="ml-8 text-[10px] font-mono break-all text-red-400/70 bg-black/20 p-2 rounded-lg leading-tight">
+                                {track.path}
+                            </div>
+                            <div class="flex items-start gap-3 pt-2">
+                                <div class="w-5 h-5 rounded-full bg-red-400/20 flex items-center justify-center text-[10px] font-bold text-red-400 shrink-0 mt-0.5">2</div>
+                                <p class="text-xs text-[var(--text-dim)]">Ou remova esta entrada da biblioteca e importe o áudio novamente do novo local.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {:else}
+                <div class="flex flex-col items-center gap-10 py-6">
+                    <!-- Real-time Visualizer -->
+                    <div class="flex items-end gap-1.5 h-32 w-full px-4 overflow-hidden">
+                        {#if isSpectrumActive}
+                            {#each spectrum as amplitude, i}
+                                <div
+                                    class="flex-1 bg-[var(--text-main)] rounded-t-full transition-all duration-75"
+                                    style="height: {Math.min(100, amplitude * 350)}%; opacity: {0.4 + (i / 24) * 0.6}"
+                                ></div>
+                            {/each}
+                        {:else}
+                            <!-- Fallback visualizer -->
+                            {#each Array(24) as _, i}
+                                <div
+                                    class="flex-1 bg-[var(--text-main)]/20 rounded-t-full animate-visualizer"
+                                    style="animation-delay: {i * 0.05}s; height: {isPlaying ? '15%' : '4px'}"
+                                ></div>
+                            {/each}
+                        {/if}
+                    </div>
 
-                        <div
-                            class="flex items-center gap-4 bg-[var(--ui-dark)] px-6 py-3 rounded-2xl border border-[var(--ui-light)]/20"
-                        >
-                            <svg
-                                class="w-4 h-4 text-[var(--text-dim)]"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
+                    <div class="w-full space-y-4">
+                        <div class="flex items-center gap-4">
+                            <span
+                                class="text-[10px] font-mono text-[var(--text-dim)] w-10"
+                                >{formatTime(position)}</span
                             >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
-                                ></path>
-                            </svg>
-                            <input
-                                type="range"
-                                min="0"
-                                max="1"
-                                step="0.01"
-                                bind:value={previewVolume}
-                                oninput={updateVolume}
-                                class="w-24 accent-[var(--text-main)] cursor-pointer"
-                            />
+                            <div
+                                class="flex-1 relative h-1.5 bg-[var(--ui-dark)] rounded-full overflow-hidden group"
+                            >
+                                <div
+                                    class="absolute left-0 h-full bg-[var(--text-main)] opacity-80 {isDragging
+                                        ? ''
+                                        : 'transition-all duration-[400ms] linear'}"
+                                    style="width: {duration > 0
+                                        ? (position / duration) * 100
+                                        : 0}%"
+                                ></div>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max={duration}
+                                    bind:value={position}
+                                    oninput={handleInput}
+                                    onmousedown={onDragStart}
+                                    onmouseup={onDragEnd}
+                                    onchange={seek}
+                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                                />
+                            </div>
+                            <span
+                                class="text-[10px] font-mono text-[var(--text-dim)] w-10 text-right"
+                                >{formatTime(duration)}</span
+                            >
+                        </div>
+
+                        <div class="flex items-center justify-center gap-10 pt-4">
+                            <button
+                                onclick={togglePreview}
+                                aria-label={isPlaying
+                                    ? "Pausar preview"
+                                    : "Reproduzir preview"}
+                                title={isPlaying
+                                    ? "Pausar preview"
+                                    : "Reproduzir preview"}
+                                class="w-20 h-20 flex items-center justify-center bg-[var(--text-main)] text-[var(--ui-dark)] rounded-3xl shadow-2xl hover:scale-105 active:scale-95 transition-all"
+                            >
+                                {#if isPlaying}
+                                    <svg
+                                        class="w-8 h-8"
+                                        fill="currentColor"
+                                        viewBox="0 0 24 24"
+                                        ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
+                                        ></path></svg
+                                    >
+                                {:else}
+                                    <svg
+                                        class="w-8 h-8 translate-x-1"
+                                        fill="currentColor"
+                                        viewBox="0 0 24 24"
+                                        ><path d="M8 5v14l11-7z"></path></svg
+                                    >
+                                {/if}
+                            </button>
+
+                            <div
+                                class="flex items-center gap-4 bg-[var(--ui-dark)] px-6 py-3 rounded-2xl border border-[var(--ui-light)]/20"
+                            >
+                                <svg
+                                    class="w-4 h-4 text-[var(--text-dim)]"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                                    ></path>
+                                </svg>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.01"
+                                    bind:value={previewVolume}
+                                    oninput={updateVolume}
+                                    class="w-24 accent-[var(--text-main)] cursor-pointer"
+                                />
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            {/if}
         </div>
 
         <!-- Settings Section -->
