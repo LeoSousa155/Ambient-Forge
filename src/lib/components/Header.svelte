@@ -18,7 +18,7 @@
 </script>
 
 <header
-    class="h-20 bg-[var(--ui-mid)] border-b border-[var(--ui-light)] flex items-center px-6 md:px-10 shrink-0 z-50 relative"
+    class="h-20 bg-[var(--ui-mid)] border-b border-[var(--ui-light)] flex items-center px-6 md:px-10 shrink-0 z-[110] relative"
 >
     <!-- Mobile Toggle -->
     <button
@@ -57,7 +57,8 @@
         {/if}
     </button>
 
-    <div class="mr-6 md:mr-12">
+    <div class="flex items-center gap-3 mr-6 md:mr-12">
+        <img src="/icon.svg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 drop-shadow-[0_0_8px_rgba(255,224,102,0.3)]" />
         <h1 class="text-xl md:text-2xl font-black tracking-tighter text-[var(--text-main)]">
             AMBIENT <span class="text-[var(--music-color)]">FORGE</span>
         </h1>
@@ -90,13 +91,13 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
             onclick={() => (isMenuOpen = false)}
-            class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+            class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] lg:hidden"
         ></div>
     {/if}
 
     <!-- Mobile Drawer Content -->
     <div
-        class="fixed top-20 left-0 bottom-0 w-72 bg-[var(--ui-mid)] border-r border-[var(--ui-light)] z-50 transform {isMenuOpen
+        class="fixed top-20 left-0 bottom-0 w-72 bg-[var(--ui-mid)] border-r border-[var(--ui-light)] z-[110] transform {isMenuOpen
             ? 'translate-x-0'
             : '-translate-x-full'} transition-transform duration-300 ease-in-out lg:hidden"
     >

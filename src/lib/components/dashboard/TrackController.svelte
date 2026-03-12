@@ -37,32 +37,32 @@
         check();
     });
 
+    async function syncStatus() {
+        if (!track.path) return;
+        try {
+            const status: any = await invoke("get_track_status", {
+                path: track.path,
+                channel: track.channel,
+            });
+
+            if (status) {
+                position = status.position_ms;
+                duration = status.duration_ms;
+                if (!status.is_playing && track.playing) {
+                    track.playing = false;
+                    onUpdate(track);
+                }
+            }
+        } catch (e) {
+            // ...
+        }
+    }
+
     $effect(() => {
         const interval = setInterval(
             async () => {
-                if (
-                    !track.path ||
-                    isDragging ||
-                    Date.now() - lastSeekTime < 200
-                )
-                    return;
-                try {
-                    const status: any = await invoke("get_track_status", {
-                        path: track.path,
-                        channel: track.channel,
-                    });
-
-                    if (status) {
-                        position = status.position_ms;
-                        duration = status.duration_ms;
-                        if (!status.is_playing && track.playing) {
-                            track.playing = false;
-                            onUpdate(track);
-                        }
-                    }
-                } catch (e) {
-                    // ...
-                }
+                if (!track.path || isDragging) return;
+                await syncStatus();
             },
             track.playing ? 100 : 800,
         );
@@ -96,7 +96,7 @@
     async function handleSeek(e: any) {
         const newPos = parseInt(e.currentTarget.value);
         position = newPos;
-        lastSeekTime = Date.now();
+        isDragging = true; // Keep it true until we are done
 
         try {
             await invoke("seek_audio", {
@@ -104,10 +104,7 @@
                 channel: track.channel,
                 position_ms: newPos,
             });
-
-            if (!track.playing) {
-                await togglePlay();
-            }
+            await syncStatus(); // Sync immediately
         } catch (err) {
             console.error("[Dashboard] SEEK FAILED:", err);
         } finally {

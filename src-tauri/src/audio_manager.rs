@@ -283,8 +283,8 @@ impl AudioManager {
             path, position_ms
         );
 
-        // 1. Get track volume and stop old player first, then release the borrow
-        let track_vol = {
+        // 1. Get track state and stop old player first, then release the borrow
+        let (track_vol, was_paused) = {
             let track = self
                 .get_mut_channel(&channel)
                 .get_mut(&path)
@@ -293,13 +293,14 @@ impl AudioManager {
                     eprintln!("[ERROR] {}", err);
                     err
                 })?;
+            let was_paused = track.player.is_paused();
             track.player.stop();
-            track.volume
+            (track.volume, was_paused)
         };
 
         eprintln!(
-            "[DEBUG] Found track, volume={}. Rebuilding player...",
-            track_vol
+            "[DEBUG] Found track, volume={}, was_paused={}. Rebuilding player...",
+            track_vol, was_paused
         );
 
         // 2. Fresh spectrum data
@@ -338,7 +339,13 @@ impl AudioManager {
         new_player.append(source);
         let final_vol = track_vol.min(channel_vol).min(master_vol);
         new_player.set_volume(final_vol);
-        new_player.play();
+
+        // RESPECT ORIGINAL STATE: If it was paused, keep it paused.
+        if !was_paused {
+            new_player.play();
+        } else {
+            new_player.pause();
+        }
 
         // 5. Update track state - re-borrowing self here is fine
         if let Some(track) = self.get_mut_channel(&channel).get_mut(&path) {
@@ -347,7 +354,7 @@ impl AudioManager {
             track.seek_offset_ms = position_ms;
             track.loop_queued = false;
             track.last_pos_ms = 0;
-            eprintln!("[DEBUG] Seek SUCCESSFUL: {}", path);
+            eprintln!("[DEBUG] Seek SUCCESSFUL (stayed {}): {}", if was_paused { "paused" } else { "playing" }, path);
         }
 
         Ok(())
@@ -483,7 +490,7 @@ mod tests {
     #[test]
     fn test_audio_seeking() {
         // Absolute path to the test file provided by the user
-        let path = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\src-tauri\\test.mp3";
+        let path = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\static\\faa.mp3";
         if !std::path::Path::new(path).exists() {
             println!("Test file not found at {}, skipping seek test", path);
             return;

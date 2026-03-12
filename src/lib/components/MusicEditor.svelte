@@ -55,10 +55,28 @@
         lastSeekTime = Date.now();
     }
 
+    async function syncStatus() {
+        try {
+            const status: any = await invoke("get_track_status", {
+                path: track.path,
+                channel: "music",
+            });
+            if (status) {
+                position = status.position_ms;
+                duration = status.duration_ms;
+                if (!status.is_playing && isPlaying) isPlaying = false;
+                
+                if (status.spectrum) {
+                    spectrum = status.spectrum;
+                }
+            }
+        } catch (e) {}
+    }
+
     async function seek(e: any) {
         const pos = parseInt(e.currentTarget.value);
         position = pos;
-        isDragging = false;
+        isDragging = true; // Stay in dragging mode to prevent jumps
         lastSeekTime = Date.now();
 
         try {
@@ -67,10 +85,7 @@
                 channel: "music",
                 position_ms: pos,
             });
-
-            if (!isPlaying) {
-                await togglePreview();
-            }
+            await syncStatus(); // Update immediately
         } catch (err) {
             console.error("[MusicEditor] SEEK FAILED:", err);
         } finally {
@@ -78,7 +93,6 @@
             isDragging = false;
         }
     }
-
     onMount(async () => {
         try {
             await invoke("load_audio", { path: track.path, channel: "music" });
@@ -125,22 +139,8 @@
     $effect(() => {
         interval = setInterval(
             async () => {
-                if (isDragging || Date.now() - lastSeekTime < 1000) return;
-                try {
-                    const status: any = await invoke("get_track_status", {
-                        path: track.path,
-                        channel: "music",
-                    });
-                    if (status) {
-                        position = status.position_ms;
-                        duration = status.duration_ms;
-                        if (!status.is_playing && isPlaying) isPlaying = false;
-                        
-                        if (status.spectrum) {
-                            spectrum = status.spectrum;
-                        }
-                    }
-                } catch (e) {}
+                if (isDragging) return;
+                await syncStatus();
             },
             isPlaying ? 50 : 500,
         );
@@ -155,16 +155,16 @@
 </script>
 
 <div class="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-    <header class="flex items-center justify-between gap-8">
-        <div class="flex items-center gap-6 flex-grow">
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-6 sm:gap-8">
+        <div class="flex items-center gap-4 sm:gap-6 flex-grow min-w-0">
             <button
                 onclick={onClose}
                 aria-label="Voltar para a biblioteca"
                 title="Voltar para a biblioteca"
-                class="w-12 h-12 flex items-center justify-center bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-xl hover:bg-[var(--ui-light)] transition-all active:scale-95"
+                class="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-xl hover:bg-[var(--ui-light)] transition-all active:scale-95 shrink-0"
             >
                 <svg
-                    class="w-6 h-6"
+                    class="w-5 h-5 sm:w-6 sm:h-6"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -177,29 +177,29 @@
                     ></path>
                 </svg>
             </button>
-            <div class="flex-grow">
+            <div class="flex-grow min-w-0">
                 <input
                     type="text"
                     bind:value={track.name}
                     onchange={() => onSave(track)}
-                    class="bg-transparent border-none text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-4 -ml-4 transition-all outline-none w-full"
+                    class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-2 sm:px-4 -ml-2 sm:-ml-4 transition-all outline-none w-full truncate"
                 />
                 <p
-                    class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
+                    class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1"
                 >
-                    Editando propriedades da faixa
+                    Editando faixa
                 </p>
             </div>
         </div>
 
         <button
             onclick={() => onRemove(track.id)}
-            class="w-12 h-12 flex items-center justify-center bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl hover:bg-red-500 hover:text-white transition-all active:scale-95 group"
+            class="w-full sm:w-12 h-14 sm:h-12 flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/20 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all active:scale-95 group shrink-0"
             aria-label="Remover música da biblioteca"
             title="Remover música da biblioteca"
         >
             <svg
-                class="w-6 h-6"
+                class="w-5 h-5 sm:w-6 sm:h-6"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -211,6 +211,7 @@
                     d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
                 ></path>
             </svg>
+            <span class="sm:hidden text-[10px] font-black uppercase tracking-widest">Remover Áudio</span>
         </button>
     </header>
 

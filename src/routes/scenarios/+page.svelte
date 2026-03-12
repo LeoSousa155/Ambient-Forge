@@ -8,6 +8,8 @@
         id: string;
         name: string;
         path: string;
+        playing?: boolean;
+        volume?: number;
         channel: "music" | "ambience" | "sfx";
         exists?: boolean;
         tags?: string[];
@@ -35,6 +37,9 @@
     // Delete Modal
     let deleteModalShow = $state(false);
     let deleteScenarioId = $state<string | null>(null);
+    let selectedScenarioIds = $state<string[]>([]);
+    let isBulkDelete = $state(false);
+    let isSelectionMode = $state(false);
 
     // Search for tracks within editor
     let trackSearchQuery = $state("");
@@ -84,11 +89,49 @@
 
     onMount(async () => {
         try {
+            const BASE_PATH = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\static\\";
+
             store = await Store.load("tracks.json", {
                 autoSave: true,
                 defaults: { tracks: [] },
             });
-            const savedTracks = await store.get<Track[]>("tracks");
+            let savedTracks = await store.get<Track[]>("tracks");
+            
+            // Initialize Default Tracks if empty
+            if (!savedTracks || savedTracks.length === 0) {
+                const defaultTracks: Track[] = [
+                    {
+                        id: "default-music-1",
+                        name: "I Really Want to Stay At Your House",
+                        path: BASE_PATH + "I Really Want to Stay At Your House.mp3",
+                        playing: false,
+                        volume: 0.8,
+                        channel: "music",
+                        tags: ["music"]
+                    },
+                    {
+                        id: "default-ambient-1",
+                        name: "Chuva Relaxante",
+                        path: BASE_PATH + "rain.mp3",
+                        playing: false,
+                        volume: 0.6,
+                        channel: "ambience",
+                        tags: ["ambience"]
+                    },
+                    {
+                        id: "default-sfx-1",
+                        name: "Efeito FAA",
+                        path: BASE_PATH + "faa.mp3",
+                        playing: false,
+                        volume: 1.0,
+                        channel: "sfx",
+                        tags: ["sfx"]
+                    }
+                ];
+                await store.set("tracks", defaultTracks);
+                savedTracks = defaultTracks;
+            }
+
             if (savedTracks) {
                 tracks = savedTracks.map((t) => ({
                     ...t,
@@ -101,8 +144,22 @@
                 autoSave: true,
                 defaults: { scenarios: [] },
             });
-            const savedScenarios =
+            let savedScenarios =
                 await scenariosStore.get<Scenario[]>("scenarios");
+            
+            // Initialize Default Scenario if empty
+            if (!savedScenarios || savedScenarios.length === 0) {
+                const defaultScenario: Scenario = {
+                    id: "default-scenario",
+                    name: "Cenário de Exemplo",
+                    musicIds: ["default-music-1"],
+                    ambientIds: ["default-ambient-1"],
+                    sfxIds: ["default-sfx-1"]
+                };
+                await scenariosStore.set("scenarios", [defaultScenario]);
+                savedScenarios = [defaultScenario];
+            }
+
             if (savedScenarios) {
                 scenarios = savedScenarios.map((s) => ({
                     ...s,
@@ -132,20 +189,32 @@
 
     function requestRemoveScenario(id: string) {
         deleteScenarioId = id;
+        isBulkDelete = false;
+        deleteModalShow = true;
+    }
+
+    function requestBulkDelete() {
+        if (selectedScenarioIds.length === 0) return;
+        isBulkDelete = true;
         deleteModalShow = true;
     }
 
     function confirmRemoveScenario() {
-        if (deleteScenarioId) {
+        if (isBulkDelete) {
+            scenarios = scenarios.filter((s) => !selectedScenarioIds.includes(s.id));
+            selectedScenarioIds = [];
+            isSelectionMode = false;
+        } else if (deleteScenarioId) {
             scenarios = scenarios.filter((s) => s.id !== deleteScenarioId);
-            updateScenario();
             if (editingScenarioId === deleteScenarioId) {
                 currentView = "list";
                 editingScenarioId = null;
             }
         }
+        updateScenario();
         deleteModalShow = false;
         deleteScenarioId = null;
+        isBulkDelete = false;
     }
 
     function updateScenario() {
@@ -231,14 +300,96 @@
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
-                        ><path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                        ></path></svg
-                    >
+                    ><path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    ></path></svg>
+                    {#if searchQuery}
+                        <button
+                            onclick={() => (searchQuery = "")}
+                            class="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-dim)] hover:text-[var(--text-main)] transition-colors"
+                            aria-label="Limpar busca"
+                            title="Limpar busca"
+                        >
+                            <svg
+                                class="w-4 h-4"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                                ></path>
+                            </svg>
+                        </button>
+                    {/if}
                 </div>
+
+                <!-- Bulk Actions -->
+                {#if filteredScenarios.length > 0}
+                    <div class="flex items-center gap-4 {isSelectionMode ? 'bg-[var(--music-color)]/10 border-[var(--music-color)]/30' : 'bg-[var(--ui-mid)]/50 border border-[var(--ui-light)]/50'} px-6 py-3 rounded-2xl transition-all duration-300">
+                        {#if !isSelectionMode}
+                            <button
+                                onclick={() => isSelectionMode = true}
+                                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--ui-light)]/30 hover:bg-[var(--ui-light)] hover:text-[var(--music-color)] border border-[var(--ui-light)] transition-all group"
+                            >
+                                <svg class="w-4 h-4 text-[var(--music-color)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                                </svg>
+                                <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)] transition-colors">Modo Seleção</span>
+                            </button>
+                        {:else}
+                            <label class="flex items-center gap-3 cursor-pointer group">
+                                <div class="relative w-5 h-5">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedScenarioIds.length === filteredScenarios.length && filteredScenarios.length > 0}
+                                        onchange={(e) => {
+                                            if (e.currentTarget.checked) {
+                                                selectedScenarioIds = filteredScenarios.map(s => s.id);
+                                            } else {
+                                                selectedScenarioIds = [];
+                                            }
+                                        }}
+                                        class="peer absolute inset-0 opacity-0 cursor-pointer z-10"
+                                    />
+                                    <div class="absolute inset-0 border-2 border-[var(--ui-light)] rounded-md transition-all peer-checked:bg-[var(--music-color)] peer-checked:border-[var(--music-color)] group-hover:border-[var(--music-color)]/50"></div>
+                                    <svg class="absolute inset-1 w-3 h-3 text-[var(--ui-dark)] opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                </div>
+                                <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] group-hover:text-[var(--text-main)] transition-colors">
+                                    {selectedScenarioIds.length === filteredScenarios.length ? 'Desmarcar Todos' : 'Selecionar Todos'}
+                                </span>
+                            </label>
+
+                            <div class="h-4 w-px bg-[var(--ui-light)]"></div>
+
+                            {#if selectedScenarioIds.length > 0}
+                                <button
+                                    onclick={requestBulkDelete}
+                                    class="flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                    <span class="text-[10px] font-black uppercase tracking-widest">Apagar Selecionados ({selectedScenarioIds.length})</span>
+                                </button>
+                            {/if}
+
+                            <button
+                                onclick={() => {
+                                    isSelectionMode = false;
+                                    selectedScenarioIds = [];
+                                }}
+                                class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] hover:text-[var(--text-main)] ml-auto"
+                            >
+                                Cancelar
+                            </button>
+                        {/if}
+                    </div>
+                {/if}
             </div>
 
             <button
@@ -267,14 +418,32 @@
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div
-                    onclick={() => openEditor(scenario.id)}
-                    class="bg-[var(--ui-mid)] border border-[var(--ui-light)] p-8 rounded-[2rem] text-left group transition-all duration-300 hover:border-[var(--music-color)]/30 hover:shadow-xl hover:shadow-[var(--music-color)]/5 relative overflow-hidden cursor-pointer"
+                    onclick={() => {
+                        if (isSelectionMode) {
+                            if (selectedScenarioIds.includes(scenario.id)) {
+                                selectedScenarioIds = selectedScenarioIds.filter(id => id !== scenario.id);
+                            } else {
+                                selectedScenarioIds = [...selectedScenarioIds, scenario.id];
+                            }
+                        } else {
+                            openEditor(scenario.id);
+                        }
+                    }}
+                    class="bg-[var(--ui-mid)] border border-[var(--ui-light)] p-8 rounded-[2rem] text-left group transition-all duration-300 hover:border-[var(--music-color)]/30 hover:shadow-xl hover:shadow-[var(--music-color)]/5 relative overflow-hidden cursor-pointer {selectedScenarioIds.includes(scenario.id) ? 'ring-2 ring-[var(--music-color)] border-[var(--music-color)]/50 bg-[var(--music-color)]/5' : ''}"
                 >
                     <div class="relative z-10 space-y-6">
-                        <div class="flex justify-between items-start">
-                            <div>
+                        <div class="flex justify-between items-start gap-4">
+                            {#if isSelectionMode}
+                                <div class="relative w-6 h-6 flex-shrink-0 mt-1">
+                                    <div class="absolute inset-0 border-2 border-[var(--ui-light)] rounded-lg transition-all {selectedScenarioIds.includes(scenario.id) ? 'bg-[var(--music-color)] border-[var(--music-color)]' : 'group-hover:border-[var(--music-color)]/40'}"></div>
+                                    <svg class="absolute inset-1 w-4 h-4 text-[var(--ui-dark)] opacity-0 {selectedScenarioIds.includes(scenario.id) ? 'opacity-100' : ''} transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                </div>
+                            {/if}
+                            <div class="min-w-0 flex-grow">
                                 <h3
-                                    class="text-xl font-black group-hover:text-[var(--music-color)] transition-colors"
+                                    class="text-xl font-black group-hover:text-[var(--music-color)] transition-colors truncate"
                                 >
                                     {scenario.name}
                                 </h3>
@@ -292,7 +461,7 @@
                                     e.stopPropagation();
                                     requestRemoveScenario(scenario.id);
                                 }}
-                                class="text-[var(--text-dim)] hover:text-red-400 p-2 transition-colors opacity-0 group-hover:opacity-100"
+                                class="text-[var(--text-dim)] hover:text-red-400 p-2 transition-colors opacity-100 sm:opacity-0 group-hover:opacity-100 shrink-0"
                                 aria-label="Remover cenário"
                             >
                                 <svg
@@ -377,16 +546,16 @@
             {/if}
         </section>
     {:else if currentScenario}
-        <header class="flex items-center justify-between gap-8">
-            <div class="flex items-center gap-6">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-6 sm:gap-8">
+            <div class="flex items-center gap-4 sm:gap-6 flex-grow min-w-0">
                 <button
                     onclick={closeEditor}
                     aria-label="Voltar para lista"
                     title="Voltar para lista"
-                    class="w-12 h-12 flex items-center justify-center bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-xl hover:bg-[var(--ui-light)] transition-all active:scale-95"
+                    class="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-xl hover:bg-[var(--ui-light)] transition-all active:scale-95 shrink-0"
                 >
                     <svg
-                        class="w-6 h-6"
+                        class="w-5 h-5 sm:w-6 sm:h-6"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -399,24 +568,24 @@
                         ></path>
                     </svg>
                 </button>
-                <div class="flex-grow">
+                <div class="flex-grow min-w-0">
                     <input
                         type="text"
                         bind:value={currentScenario.name}
                         onchange={updateScenario}
-                        class="bg-transparent border-none text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-4 -ml-4 transition-all outline-none w-full"
+                        class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-2 sm:px-4 -ml-2 sm:-ml-4 transition-all outline-none w-full truncate"
                     />
                     <p
-                        class="text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
+                        class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1"
                     >
-                        Editando propriedades do cenário
+                        Editando cenário
                     </p>
                 </div>
             </div>
 
             <button
                 onclick={() => requestRemoveScenario(currentScenario.id)}
-                class="px-6 py-4 rounded-xl border border-red-500/30 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all active:scale-95"
+                class="w-full sm:w-auto px-6 py-4 rounded-xl border border-red-500/30 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all active:scale-95 whitespace-nowrap"
             >
                 Remover Cenário
             </button>
@@ -709,10 +878,15 @@
 
 <ConfirmationModal
     show={deleteModalShow}
-    title={deleteScenarioId ? "Remover Cenário?" : "Confirmar Remoção"}
-    message="Esta ação apagará as configurações deste cenário. As músicas na biblioteca não serão afetadas."
+    title={isBulkDelete ? `Remover ${selectedScenarioIds.length} Cenários?` : (deleteScenarioId ? "Remover Cenário?" : "Confirmar Remoção")}
+    message={isBulkDelete 
+        ? `Esta ação removerá permanentemente ${selectedScenarioIds.length} cenários. As músicas na biblioteca não serão afetadas.`
+        : "Esta ação apagará as configurações deste cenário. As músicas na biblioteca não serão afetadas."}
     onConfirm={confirmRemoveScenario}
-    onCancel={() => (deleteModalShow = false)}
+    onCancel={() => {
+        deleteModalShow = false;
+        isBulkDelete = false;
+    }}
 />
 
 <style>

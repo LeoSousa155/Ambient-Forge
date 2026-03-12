@@ -17,6 +17,7 @@
     loop?: boolean;
     fade?: number;
     delay?: number;
+    tags?: string[];
   }
 
   interface Scenario {
@@ -46,20 +47,71 @@
 
   onMount(async () => {
     try {
+      const BASE_PATH = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\static\\";
+
       store = await Store.load("tracks.json", {
         autoSave: true,
         defaults: { tracks: [] },
       });
-      const savedTracks = await store.get<Track[]>("tracks");
-      if (savedTracks)
-        tracks = savedTracks.map((t) => ({ ...t, playing: false }));
+      let savedTracks = await store.get<Track[]>("tracks");
+
+      // Initialize Default Tracks if empty
+      if (!savedTracks || savedTracks.length === 0) {
+        const defaultTracks: Track[] = [
+          {
+            id: "default-music-1",
+            name: "I Really Want to Stay At Your House",
+            path: BASE_PATH + "I Really Want to Stay At Your House.mp3",
+            playing: false,
+            volume: 0.8,
+            channel: "music",
+            tags: ["music"]
+          },
+          {
+            id: "default-ambient-1",
+            name: "Chuva Relaxante",
+            path: BASE_PATH + "rain.mp3",
+            playing: false,
+            volume: 0.6,
+            channel: "ambience",
+            tags: ["ambience"]
+          },
+          {
+            id: "default-sfx-1",
+            name: "Efeito FAA",
+            path: BASE_PATH + "faa.mp3",
+            playing: false,
+            volume: 1.0,
+            channel: "sfx",
+            tags: ["sfx"]
+          }
+        ];
+        await store.set("tracks", defaultTracks);
+        savedTracks = defaultTracks;
+      }
+
+      tracks = savedTracks.map((t) => ({ ...t, playing: false }));
 
       scenariosStore = await Store.load("scenarios.json", {
         autoSave: true,
         defaults: { scenarios: [] },
       });
-      const savedScenarios = await scenariosStore.get<Scenario[]>("scenarios");
-      if (savedScenarios) scenarios = savedScenarios;
+      let savedScenarios = await scenariosStore.get<Scenario[]>("scenarios");
+
+      // Initialize Default Scenario if empty
+      if (!savedScenarios || savedScenarios.length === 0) {
+        const defaultScenario: Scenario = {
+          id: "default-scenario",
+          name: "Cenário de Exemplo",
+          musicIds: ["default-music-1"],
+          ambientIds: ["default-ambient-1"],
+          sfxIds: ["default-sfx-1"]
+        };
+        await scenariosStore.set("scenarios", [defaultScenario]);
+        savedScenarios = [defaultScenario];
+      }
+
+      scenarios = savedScenarios;
 
       sessionStore = await Store.load("session.json", {
         autoSave: true,
@@ -68,12 +120,28 @@
       const lastScenarioId = await sessionStore.get<string | null>(
         "selectedScenarioId",
       );
+      
       if (lastScenarioId) {
         selectedScenarioId = lastScenarioId;
-        const scenario = scenarios.find((s) => s.id === lastScenarioId);
-        if (scenario) {
-          // IMPORTANT: Map channels first so syncTrackStatuses knows which channel to check
-          mapScenarioChannels(scenario);
+      } else if (scenarios.length > 0) {
+        // Auto-select first scenario on first run
+        selectedScenarioId = scenarios[0].id;
+        sessionStore.set("selectedScenarioId", selectedScenarioId);
+      }
+
+      // Map channels for the initial scenario
+      const current = scenarios.find(s => s.id === selectedScenarioId);
+      if (current) {
+        mapScenarioChannels(current);
+      }
+      
+      // Warm up the audio engine for active tracks
+      const activeOnes = tracks.filter((t) => t.channel);
+      for (const t of activeOnes) {
+        if (t.path && t.channel) {
+          invoke("load_audio", { path: t.path, channel: t.channel }).catch(
+            () => {},
+          );
         }
       }
 
@@ -137,8 +205,24 @@
     });
   }
 
-  function handleScenarioSelect(id: string) {
+  async function handleScenarioSelect(id: string) {
     if (selectedScenarioId === id) return;
+
+    // Stop all currently playing sounds when switching scenario
+    for (const track of tracks) {
+      if (track.playing && track.channel) {
+        try {
+          await invoke("stop_audio", {
+            path: track.path,
+            channel: track.channel,
+          });
+        } catch (e) {
+          // Ignored
+        }
+      }
+    }
+    // Deep copy to update UI states
+    tracks = tracks.map((t) => ({ ...t, playing: false }));
 
     selectedScenarioId = id;
     sessionStore?.set("selectedScenarioId", id);
@@ -207,22 +291,22 @@
   <div class="absolute top-6 left-6 z-50 flex items-center">
     <button 
       onclick={() => (isLeftVisible = !isLeftVisible)}
-      class="flex items-center gap-3 px-6 py-4 bg-[var(--ui-mid)] border-2 {isLeftVisible ? 'border-[var(--music-color)] shadow-[0_0_20px_var(--music-color)]/30' : 'border-[var(--ui-light)] hover:border-[var(--text-main)]/40'} rounded-full text-[var(--text-main)] shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
+      class="flex items-center gap-2 md:gap-3 px-4 py-3 md:px-6 md:py-4 bg-[var(--ui-mid)] border-2 {isLeftVisible ? 'border-[var(--music-color)] shadow-[0_0_20px_var(--music-color)]/30' : 'border-[var(--ui-light)] hover:border-[var(--text-main)]/40'} rounded-full text-[var(--text-main)] shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
     >
       {#if isLeftVisible}
         <div class="absolute inset-0 bg-[var(--music-color)]/5 animate-pulse"></div>
       {/if}
       
       <div 
-        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isLeftVisible ? 'bg-[var(--music-color)] text-[var(--ui-dark)] shadow-[0_0_15px_var(--music-color)]/40' : 'bg-[var(--text-main)]/10 text-[var(--text-main)] group-hover:bg-[var(--music-color)] group-hover:text-[var(--ui-dark)]'}"
+        class="w-7 h-7 md:w-9 md:h-9 flex items-center justify-center rounded-lg md:rounded-xl transition-all {isLeftVisible ? 'bg-[var(--music-color)] text-[var(--ui-dark)] shadow-[0_0_15px_var(--music-color)]/40' : 'bg-[var(--text-main)]/10 text-[var(--text-main)] group-hover:bg-[var(--music-color)] group-hover:text-[var(--ui-dark)]'}"
       >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h7"></path>
         </svg>
       </div>
       
-      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isLeftVisible ? 'text-[var(--music-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
-        {isLeftVisible ? 'Fechar Menu' : 'Lista de Cenários'}
+      <span class="text-[10px] md:text-[12px] font-black uppercase tracking-[0.15em] md:tracking-[0.25em] {isLeftVisible ? 'text-[var(--music-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
+        {isLeftVisible ? 'Fechar' : 'Cenários'}
       </span>
     </button>
   </div>
@@ -230,20 +314,20 @@
   <div class="absolute top-6 right-6 z-50 flex items-center">
     <button 
       onclick={() => (isRightVisible = !isRightVisible)}
-      class="flex items-center gap-3 px-6 py-4 bg-[var(--ui-mid)] border-2 {isRightVisible ? 'border-[var(--ambient-color)] shadow-[0_0_20px_var(--ambient-color)]/30' : 'border-[var(--ui-light)] hover:border-[var(--text-main)]/40'} rounded-full text-[var(--text-main)] shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
+      class="flex items-center gap-2 md:gap-3 px-4 py-3 md:px-6 md:py-4 bg-[var(--ui-mid)] border-2 {isRightVisible ? 'border-[var(--ambient-color)] shadow-[0_0_20px_var(--ambient-color)]/30' : 'border-[var(--ui-light)] hover:border-[var(--text-main)]/40'} rounded-full text-[var(--text-main)] shadow-2xl active:scale-95 transition-all group overflow-hidden relative"
     >
       {#if isRightVisible}
         <div class="absolute inset-0 bg-[var(--ambient-color)]/5 animate-pulse"></div>
       {/if}
 
-      <span class="text-[12px] font-black uppercase tracking-[0.25em] {isRightVisible ? 'text-[var(--ambient-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
-        {isRightVisible ? 'Fechar Mix' : 'Master Mix'}
+      <span class="text-[10px] md:text-[12px] font-black uppercase tracking-[0.15em] md:tracking-[0.25em] {isRightVisible ? 'text-[var(--ambient-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
+        {isRightVisible ? 'Fechar' : 'Master Mix'}
       </span>
 
       <div 
-        class="w-9 h-9 flex items-center justify-center rounded-xl transition-all {isRightVisible ? 'bg-[var(--ambient-color)] text-[var(--ui-dark)] shadow-[0_0_15px_var(--ambient-color)]/40' : 'bg-[var(--text-main)]/10 text-[var(--text-main)] group-hover:bg-[var(--ambient-color)] group-hover:text-[var(--ui-dark)]'}"
+        class="w-7 h-7 md:w-9 md:h-9 flex items-center justify-center rounded-lg md:rounded-xl transition-all {isRightVisible ? 'bg-[var(--ambient-color)] text-[var(--ui-dark)] shadow-[0_0_15px_var(--ambient-color)]/40' : 'bg-[var(--text-main)]/10 text-[var(--text-main)] group-hover:bg-[var(--ambient-color)] group-hover:text-[var(--ui-dark)]'}"
       >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
         </svg>
       </div>
@@ -256,14 +340,14 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div 
       onclick={() => (isLeftVisible = false)}
-      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity duration-300"
+      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[120] transition-opacity duration-300"
     ></div>
   {/if}
   <div 
-    class="fixed inset-y-0 left-0 z-50 transform {isLeftVisible ? 'translate-x-0' : '-translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-80 shadow-2xl overflow-hidden"
+    class="fixed inset-y-0 left-0 z-[130] transform {isLeftVisible ? 'translate-x-0' : '-translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-80 shadow-2xl overflow-hidden"
   >
     <div class="h-full w-full bg-[var(--ui-mid)] flex flex-col border-r border-[var(--ui-light)]">
-      <div class="p-6 border-b border-[var(--ui-light)] flex items-center justify-between lg:hidden">
+      <div class="p-6 border-b border-[var(--ui-light)] flex items-center justify-between">
         <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)]">Seletor de Cenários</span>
         <button onclick={() => (isLeftVisible = false)} class="p-2 text-[var(--text-dim)] hover:text-[var(--text-main)]" aria-label="Fechar Seletor">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2"></path></svg>
@@ -296,34 +380,17 @@
       />
     {:else}
       <div
-        class="flex-1 flex flex-col items-center justify-center text-center p-8 pt-32 sm:p-20 sm:pt-40 opacity-30"
+        class="flex-1 flex flex-col items-center justify-center text-center p-8 pt-32 sm:p-20 sm:pt-40"
       >
-        <div
-          class="w-24 h-24 mb-6 border-4 border-dashed border-[var(--text-dim)] rounded-full flex items-center justify-center"
-        >
-          <svg
-            class="w-12 h-12 text-[var(--text-dim)]"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            ><path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
-            ></path><path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            ></path></svg
-          >
+        <div class="relative group mb-8">
+          <div class="absolute inset-0 bg-[var(--music-color)]/20 blur-3xl rounded-full scale-150 group-hover:bg-[var(--music-color)]/30 transition-all duration-700"></div>
+          <img src="/icon.svg" alt="Ambient Forge" class="w-32 h-32 relative z-10 drop-shadow-[0_0_15px_rgba(255,224,102,0.4)] opacity-60 group-hover:opacity-100 group-hover:scale-110 transition-all duration-700" />
         </div>
-        <h2 class="text-xl font-black uppercase tracking-[0.4em] text-[var(--text-main)]">
+        <h2 class="text-xl font-black uppercase tracking-[0.4em] text-[var(--text-main)] opacity-40">
           Selecione um Cenário
         </h2>
         <p
-          class="mt-4 text-[10px] font-bold uppercase tracking-widest text-[var(--text-dim)]"
+          class="mt-4 text-[10px] font-bold uppercase tracking-widest text-[var(--text-dim)] opacity-40"
         >
           Utilize o menu flutuante para carregar a ambiência
         </p>
@@ -337,11 +404,11 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div 
       onclick={() => (isRightVisible = false)}
-      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity duration-300"
+      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[120] transition-opacity duration-300"
     ></div>
   {/if}
   <div
-    class="fixed inset-y-0 right-0 z-50 transform {isRightVisible ? 'translate-x-0' : 'translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-[520px] bg-[var(--ui-mid)] border-l border-[var(--ui-light)] flex flex-col shadow-2xl overflow-hidden"
+    class="fixed inset-y-0 right-0 z-[130] transform {isRightVisible ? 'translate-x-0' : 'translate-x-full'} transition-transform duration-300 ease-out w-full sm:w-[520px] bg-[var(--ui-mid)] border-l border-[var(--ui-light)] flex flex-col shadow-2xl overflow-hidden"
   >
     {#if isRightVisible}
       <div class="px-8 md:px-12 py-10 flex flex-col h-full">

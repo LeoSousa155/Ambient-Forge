@@ -52,11 +52,11 @@
     </div>
 
     <!-- Modular Tabs -->
-    <div class="flex gap-2 mb-10 bg-[var(--ui-mid)] p-1.5 rounded-2xl border border-[var(--ui-light)] w-fit overflow-x-auto no-scrollbar">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-2 mb-10 bg-[var(--ui-mid)] p-1.5 rounded-2xl border border-[var(--ui-light)] w-full max-w-2xl">
         {#each ["appearance", "audio", "network", "general"] as tab}
             <button 
                 onclick={() => activeTab = tab}
-                class="px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all shrink-0 {activeTab === tab ? 'bg-[var(--text-main)] text-[var(--ui-dark)] shadow-lg' : 'text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--text-main)]/5'}"
+                class="px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all {activeTab === tab ? 'bg-[var(--text-main)] text-[var(--ui-dark)] shadow-lg' : 'text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--text-main)]/5'}"
             >
                 {tab === "appearance" ? "Aparência" : tab === "audio" ? "Áudio" : tab === "network" ? "Rede" : "Geral"}
             </button>
@@ -119,8 +119,4 @@
     </div>
 </div>
 
-<style>
-    .no-scrollbar::-webkit-scrollbar {
-        display: none;
-    }
-</style>
+

@@ -34,6 +34,8 @@
 
     let deleteModalShow = $state(false);
     let deleteTrackId = $state<string | null>(null);
+    let selectedTrackIds = $state<string[]>([]);
+    let isBulkDelete = $state(false);
 
     const filteredTracks = $derived(
         tracks.filter((t) =>
@@ -56,11 +58,49 @@
 
     onMount(async () => {
         try {
+            const BASE_PATH = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\static\\";
+
             store = await Store.load("tracks.json", {
                 autoSave: true,
                 defaults: { tracks: [] },
             });
-            const savedTracks = await store.get<Track[]>("tracks");
+            let savedTracks = await store.get<Track[]>("tracks");
+
+            // Initialize Default Tracks if empty
+            if (!savedTracks || savedTracks.length === 0) {
+                const defaultTracks: Track[] = [
+                    {
+                        id: "default-music-1",
+                        name: "I Really Want to Stay At Your House",
+                        path: BASE_PATH + "I Really Want to Stay At Your House.mp3",
+                        playing: false,
+                        volume: 0.8,
+                        channel: "music",
+                        tags: ["music"]
+                    },
+                    {
+                        id: "default-ambient-1",
+                        name: "Chuva Relaxante",
+                        path: BASE_PATH + "rain.mp3",
+                        playing: false,
+                        volume: 0.6,
+                        channel: "ambience",
+                        tags: ["ambience"]
+                    },
+                    {
+                        id: "default-sfx-1",
+                        name: "Efeito FAA",
+                        path: BASE_PATH + "faa.mp3",
+                        playing: false,
+                        volume: 1.0,
+                        channel: "sfx",
+                        tags: ["sfx"]
+                    }
+                ];
+                await store.set("tracks", defaultTracks);
+                savedTracks = defaultTracks;
+            }
+
             if (savedTracks) {
                 tracks = savedTracks.map((t) => ({
                     ...t,
@@ -182,20 +222,31 @@
 
     function requestRemoveTrack(id: string) {
         deleteTrackId = id;
+        isBulkDelete = false;
+        deleteModalShow = true;
+    }
+
+    function requestBulkDelete() {
+        if (selectedTrackIds.length === 0) return;
+        isBulkDelete = true;
         deleteModalShow = true;
     }
 
     async function confirmRemove() {
-        if (deleteTrackId) {
+        if (isBulkDelete) {
+            tracks = tracks.filter((t) => !selectedTrackIds.includes(t.id));
+            selectedTrackIds = [];
+        } else if (deleteTrackId) {
             tracks = tracks.filter((t) => t.id !== deleteTrackId);
-            if (store) store.set("tracks", tracks);
             if (editingTrackId === deleteTrackId) {
                 currentView = "list";
                 editingTrackId = null;
             }
         }
+        if (store) store.set("tracks", tracks);
         deleteModalShow = false;
         deleteTrackId = null;
+        isBulkDelete = false;
     }
 
     async function openEditor(id: string) {
@@ -290,6 +341,53 @@
                         </button>
                     {/if}
                 </div>
+
+                <!-- Bulk Actions -->
+                {#if filteredTracks.length > 0}
+                    <div class="flex items-center gap-4 bg-[var(--ui-mid)]/50 border border-[var(--ui-light)]/50 px-6 py-3 rounded-2xl">
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <div class="relative w-5 h-5">
+                                <input
+                                    type="checkbox"
+                                    checked={selectedTrackIds.length === filteredTracks.length && filteredTracks.length > 0}
+                                    onchange={(e) => {
+                                        if (e.currentTarget.checked) {
+                                            selectedTrackIds = filteredTracks.map(t => t.id);
+                                        } else {
+                                            selectedTrackIds = [];
+                                        }
+                                    }}
+                                    class="peer absolute inset-0 opacity-0 cursor-pointer z-10"
+                                />
+                                <div class="absolute inset-0 border-2 border-[var(--ui-light)] rounded-md transition-all peer-checked:bg-[var(--music-color)] peer-checked:border-[var(--music-color)] group-hover:border-[var(--music-color)]/50"></div>
+                                <svg class="absolute inset-1 w-3 h-3 text-[var(--ui-dark)] opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            </div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] group-hover:text-[var(--text-main)] transition-colors">
+                                {selectedTrackIds.length === filteredTracks.length ? 'Desmarcar Todos' : 'Selecionar Todos'}
+                            </span>
+                        </label>
+
+                        <div class="h-4 w-px bg-[var(--ui-light)]"></div>
+
+                        {#if selectedTrackIds.length > 0}
+                            <button
+                                onclick={requestBulkDelete}
+                                class="flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                                <span class="text-[10px] font-black uppercase tracking-widest">Apagar Selecionados ({selectedTrackIds.length})</span>
+                            </button>
+                        {:else}
+                            <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] opacity-40 italic">
+                                Selecione itens para ações em massa
+                            </span>
+                        {/if}
+                    </div>
+                {/if}
             </div>
 
             <button
@@ -319,9 +417,29 @@
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div
                     onclick={() => openEditor(track.id)}
-                    class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 bg-[var(--ui-mid)] border border-[var(--ui-light)] p-4 sm:p-5 rounded-3xl group transition-all duration-300 hover:border-[var(--music-color)]/30 cursor-pointer {track.exists === false ? 'opacity-50 grayscale' : ''}"
+                    class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 bg-[var(--ui-mid)] border border-[var(--ui-light)] p-4 sm:p-5 rounded-3xl group transition-all duration-300 hover:border-[var(--music-color)]/30 cursor-pointer {track.exists === false ? 'opacity-50 grayscale' : ''} {selectedTrackIds.includes(track.id) ? 'ring-2 ring-[var(--music-color)] border-[var(--music-color)]/50 bg-[var(--music-color)]/5' : ''}"
                 >
                     <div class="flex items-start sm:items-center gap-4 flex-grow min-w-0">
+                        <!-- Checkbox -->
+                        <!-- svelte-ignore a11y_click_events_have_key_events -->
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <div 
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                if (selectedTrackIds.includes(track.id)) {
+                                    selectedTrackIds = selectedTrackIds.filter(id => id !== track.id);
+                                } else {
+                                    selectedTrackIds = [...selectedTrackIds, track.id];
+                                }
+                            }}
+                            class="relative w-6 h-6 flex-shrink-0"
+                        >
+                            <div class="absolute inset-0 border-2 border-[var(--ui-light)] rounded-lg transition-all {selectedTrackIds.includes(track.id) ? 'bg-[var(--music-color)] border-[var(--music-color)]' : 'group-hover:border-[var(--music-color)]/40'}"></div>
+                            <svg class="absolute inset-1 w-4 h-4 text-[var(--ui-dark)] opacity-0 {selectedTrackIds.includes(track.id) ? 'opacity-100' : ''} transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+
                         <button
                             onclick={(e) => {
                                 e.stopPropagation();
@@ -460,8 +578,13 @@
 
 <ConfirmationModal
     show={deleteModalShow}
-    title="Remover Música?"
-    message="Esta ação não pode ser desfeita. A música será removida da sua biblioteca, mas o ficheiro original permanecerá no seu computador."
+    title={isBulkDelete ? `Remover ${selectedTrackIds.length} Músicas?` : "Remover Música?"}
+    message={isBulkDelete 
+        ? `Esta ação removerá permanentemente ${selectedTrackIds.length} itens da sua biblioteca. Os ficheiros originais não serão apagados.`
+        : "Esta ação não pode ser desfeita. A música será removida da sua biblioteca, mas o ficheiro original permanecerá no seu computador."}
     onConfirm={confirmRemove}
-    onCancel={() => (deleteModalShow = false)}
+    onCancel={() => {
+        deleteModalShow = false;
+        isBulkDelete = false;
+    }}
 />
