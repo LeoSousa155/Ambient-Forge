@@ -98,38 +98,9 @@
             let savedTracks = await store.get<Track[]>("tracks");
             
             // Initialize Default Tracks if empty
-            if (!savedTracks || savedTracks.length === 0) {
-                const defaultTracks: Track[] = [
-                    {
-                        id: "default-music-1",
-                        name: "I Really Want to Stay At Your House",
-                        path: BASE_PATH + "I Really Want to Stay At Your House.mp3",
-                        playing: false,
-                        volume: 0.8,
-                        channel: "music",
-                        tags: ["music"]
-                    },
-                    {
-                        id: "default-ambient-1",
-                        name: "Chuva Relaxante",
-                        path: BASE_PATH + "rain.mp3",
-                        playing: false,
-                        volume: 0.6,
-                        channel: "ambience",
-                        tags: ["ambience"]
-                    },
-                    {
-                        id: "default-sfx-1",
-                        name: "Efeito FAA",
-                        path: BASE_PATH + "faa.mp3",
-                        playing: false,
-                        volume: 1.0,
-                        channel: "sfx",
-                        tags: ["sfx"]
-                    }
-                ];
-                await store.set("tracks", defaultTracks);
-                savedTracks = defaultTracks;
+            if (!savedTracks) {
+                savedTracks = [];
+                await store.set("tracks", savedTracks);
             }
 
             if (savedTracks) {
@@ -568,17 +539,22 @@
                         ></path>
                     </svg>
                 </button>
-                <div class="flex-grow min-w-0">
+                <div class="flex-grow min-w-0 relative group">
+                    <div class="absolute inset-x-0 -bottom-1 h-0.5 bg-[var(--music-color)]/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <label class="sr-only" for="scenario-name">Nome do Cenário</label>
                     <input
+                        id="scenario-name"
                         type="text"
                         bind:value={currentScenario.name}
                         onchange={updateScenario}
-                        class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-2 sm:px-4 -ml-2 sm:-ml-4 transition-all outline-none w-full truncate"
+                        class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] outline-none w-full truncate placeholder-[var(--text-dim)] focus:text-[var(--music-color)] transition-colors"
+                        title="Clique para editar"
+                        placeholder="Nome do Cenário"
                     />
                     <p
                         class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1"
                     >
-                        Editando cenário
+                        Configuração de Cenário
                     </p>
                 </div>
             </div>

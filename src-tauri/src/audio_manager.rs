@@ -1,5 +1,5 @@
 use rodio::decoder::Decoder;
-use rodio::source::Source;
+use rodio::source::{Source, UniformSourceIterator};
 use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::collections::HashMap;
 use std::fs::File;
@@ -7,6 +7,17 @@ use std::io::BufReader;
 use std::num::NonZero;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::sync::broadcast;
+use std::num::{NonZeroU16, NonZeroU32};
+
+use std::hash::{Hash, Hasher};
+use std::collections::hash_map::DefaultHasher;
+
+fn hash_path(path: &str) -> u32 {
+    let mut hasher = DefaultHasher::new();
+    path.hash(&mut hasher);
+    hasher.finish() as u32
+}
 
 #[derive(Debug)]
 pub enum AudioError {
@@ -38,6 +49,7 @@ pub struct Track {
     pub spectrum_data: Arc<Mutex<Vec<f32>>>,
     pub loop_queued: bool,
     pub last_pos_ms: u64,
+    pub final_vol_ref: Arc<Mutex<f32>>,
 }
 
 #[derive(serde::Serialize, Debug, Clone)]
@@ -58,6 +70,7 @@ pub struct AudioManager {
     pub music_volume: f32,
     pub ambience_volume: f32,
     pub sfx_volume: f32,
+    pub pcm_tx: Option<broadcast::Sender<(u32, Vec<f32>)>>,
 }
 
 fn normalize_path(path: &str) -> String {
@@ -65,7 +78,7 @@ fn normalize_path(path: &str) -> String {
 }
 
 impl AudioManager {
-    pub fn new() -> Result<Self, AudioError> {
+    pub fn new(pcm_tx: Option<broadcast::Sender<(u32, Vec<f32>)>>) -> Result<Self, AudioError> {
         let sink = DeviceSinkBuilder::open_default_sink().map_err(|_| AudioError::PlayError)?;
 
         Ok(AudioManager {
@@ -77,6 +90,7 @@ impl AudioManager {
             music_volume: 1.0,
             ambience_volume: 1.0,
             sfx_volume: 1.0,
+            pcm_tx,
         })
     }
 
@@ -89,6 +103,7 @@ impl AudioManager {
         };
 
         if track_exists {
+            let pcm_tx_clone = self.pcm_tx.clone();
             let tracks = self.get_mut_channel(&channel);
             if let Some(track) = tracks.get_mut(&path) {
                 if track.player.empty() {
@@ -98,7 +113,13 @@ impl AudioManager {
 
                     let source = source.track_position();
                     let source = SpectrumSamples::new(source, track.spectrum_data.clone());
-                    track.player.append(source);
+                    if let (Some(tx), AudioChannel::Music | AudioChannel::Ambience) = (&pcm_tx_clone, &channel) {
+                        let tx_typed: broadcast::Sender<(u32, Vec<f32>)> = tx.clone();
+                        let t_id = hash_path(&path);
+                        track.player.append(TeeSource::new(source, tx_typed, track.final_vol_ref.clone(), t_id));
+                    } else {
+                        track.player.append(source);
+                    }
                     track.seek_offset_ms = 0;
                 }
                 track.player.play();
@@ -111,15 +132,35 @@ impl AudioManager {
         let source = Decoder::try_from(reader).map_err(|_| AudioError::DecoderError)?;
 
         let duration = source.total_duration().unwrap_or(Duration::from_secs(0));
+        if duration.as_millis() == 0 {
+            eprintln!("[WARNING] Could not detect duration for {}, looping/seeking might be unstable", path);
+        }
 
         // Wrap with track_position() for get_pos() to work reliably on the track
         let source = source.track_position();
 
         let spectrum_data = Arc::new(Mutex::new(Vec::new()));
         let source = SpectrumSamples::new(source, spectrum_data.clone());
+        let source = UniformSourceIterator::new(source, NonZeroU16::new(2).unwrap(), NonZeroU32::new(44100).unwrap());
+        let source = FixedSampleRate::new(source, 44100);
 
         let player = Player::connect_new(&self._sink_handle.mixer());
-        player.append(source);
+
+        let channel_vol = match channel {
+            AudioChannel::Music => self.music_volume,
+            AudioChannel::Ambience => self.ambience_volume,
+            AudioChannel::Sfx => self.sfx_volume,
+        };
+        let final_vol = 1.0_f32.min(channel_vol).min(self.master_volume);
+        let final_vol_ref = Arc::new(Mutex::new(final_vol));
+
+        if let (Some(tx), AudioChannel::Music | AudioChannel::Ambience) = (&self.pcm_tx, &channel) {
+            let tx_typed: broadcast::Sender<(u32, Vec<f32>)> = tx.clone();
+            let t_id = hash_path(&path);
+            player.append(TeeSource::new(source, tx_typed, final_vol_ref.clone(), t_id));
+        } else {
+            player.append(source);
+        }
 
         let track = Track {
             player,
@@ -130,15 +171,10 @@ impl AudioManager {
             spectrum_data,
             loop_queued: false,
             last_pos_ms: 0,
+            final_vol_ref,
         };
 
         // Apply current volume
-        let channel_vol = match channel {
-            AudioChannel::Music => self.music_volume,
-            AudioChannel::Ambience => self.ambience_volume,
-            AudioChannel::Sfx => self.sfx_volume,
-        };
-        let final_vol = track.volume.min(channel_vol).min(self.master_volume);
         track.player.set_volume(final_vol);
 
         match channel {
@@ -168,6 +204,7 @@ impl AudioManager {
         let tracks = self.get_mut_channel(&channel);
         if let Some(track) = tracks.remove(&path) {
             track.player.stop();
+            eprintln!("[AudioManager] Stopped and removed: {} from {:?}", path, channel);
         }
     }
 
@@ -184,6 +221,8 @@ impl AudioManager {
             track.volume = volume;
             let final_vol = track.volume.min(channel_vol).min(master_vol);
             track.player.set_volume(final_vol);
+            *track.final_vol_ref.lock().unwrap() = final_vol;
+            eprintln!("[AudioManager] Volume set for {}: {} (final={})", path, volume, final_vol);
         }
     }
 
@@ -191,6 +230,7 @@ impl AudioManager {
         let path = normalize_path(path);
         if let Some(track) = self.get_mut_channel(&channel).get_mut(&path) {
             track.loop_enabled = enabled;
+            eprintln!("[AudioManager] Loop set to {} for: {}", enabled, path);
         }
     }
 
@@ -204,32 +244,55 @@ impl AudioManager {
             AudioChannel::Sfx => self.sfx_volume,
         };
 
+        let pcm_tx_clone = self.pcm_tx.clone();
         let tracks = self.get_mut_channel(&channel);
         let track = tracks.get_mut(&path)?;
         eprint!(""); // Dummy for borrow
 
         let current_pos = track.player.get_pos().as_millis() as u64;
         let duration_ms = track.duration.as_millis() as u64;
+        
+        // Final fallback: if duration is 0, we can't reliably loop or seek by percentage
+        if duration_ms == 0 {
+             // LOG ONLY ONCE if we are in a weird state
+             if track.last_pos_ms == 0 {
+                eprintln!("[AudioManager] WARNING: Unknown duration for '{}'. UI might be limited.", path);
+             }
+        }
+        
         let total_pos = track.seek_offset_ms + current_pos;
 
-        // PROACTIVE LOOP: If we are near the end and looping is enabled, enqueue the next source
-        // This creates gapless transitions because Rodio starts the next source immediately.
-        if track.loop_enabled && !track.loop_queued && total_pos + 500 > duration_ms {
+        if track.seek_offset_ms > 0 {
+            // FORCED LOG to detect if someone (like broadcast or sync) is resetting our carefully placed offset
+            eprintln!("[MANAGER_STATUS] {}: offset={}ms local_pos={}ms total={}ms", path, track.seek_offset_ms, current_pos, total_pos);
+        }
+
+        // PROACTIVE LOOP: Only if duration is known and > 0
+        if track.loop_enabled && !track.loop_queued && duration_ms > 0 && total_pos + 500 > duration_ms {
             if let Ok(file) = File::open(&path) {
                 if let Ok(source) = Decoder::try_from(BufReader::new(file)) {
                     // Buffer small ambient files to RAM for zero-latency looping
                     let source = source.buffered();
                     let source = source.track_position();
                     let source = SpectrumSamples::new(source, track.spectrum_data.clone());
-                    track.player.append(source);
+                    let source = UniformSourceIterator::new(source, NonZeroU16::new(2).unwrap(), NonZeroU32::new(44100).unwrap());
+                    let source = FixedSampleRate::new(source, 44100);
+                    if let (Some(tx), AudioChannel::Music | AudioChannel::Ambience) = (&pcm_tx_clone, &channel) {
+                        let tx_typed: broadcast::Sender<(u32, Vec<f32>)> = tx.clone();
+                        let t_id = hash_path(&path);
+                        track.player.append(TeeSource::new(source, tx_typed, track.final_vol_ref.clone(), t_id));
+                    } else {
+                        track.player.append(source);
+                    }
                     track.loop_queued = true;
                     eprintln!("[DEBUG] Proactive loop enqueued for: {}", path);
                 }
             }
         }
 
-        // DETECT TRANSITION: If position jumps back to 0, we've moved to the next enqueued source
-        if track.loop_queued && current_pos < track.last_pos_ms && current_pos < 1000 {
+        // DETECT TRANSITION: Only reset offset if we truly jumped back AND were expecting a loop
+        // If last_pos_ms is 0, it means we just started or seeked, so we don't reset.
+        if track.loop_queued && track.last_pos_ms > 0 && current_pos < track.last_pos_ms && current_pos < 1000 {
             track.loop_queued = false;
             track.seek_offset_ms = 0;
             eprintln!("[DEBUG] Transition to next loop detected for: {}", path);
@@ -242,7 +305,15 @@ impl AudioManager {
                     let source = source.buffered();
                     let source = source.track_position();
                     let source = SpectrumSamples::new(source, track.spectrum_data.clone());
-                    track.player.append(source);
+                    let source = UniformSourceIterator::new(source, NonZeroU16::new(2).unwrap(), NonZeroU32::new(44100).unwrap());
+                    let source = FixedSampleRate::new(source, 44100);
+                    if let (Some(tx), AudioChannel::Music | AudioChannel::Ambience) = (&pcm_tx_clone, &channel) {
+                        let tx_typed: broadcast::Sender<(u32, Vec<f32>)> = tx.clone();
+                        let t_id = hash_path(&path);
+                        track.player.append(TeeSource::new(source, tx_typed, track.final_vol_ref.clone(), t_id));
+                    } else {
+                        track.player.append(source);
+                    }
                     track.player.set_volume(track.volume.min(channel_vol).min(master_vol));
                     track.player.play();
                     track.seek_offset_ms = 0;
@@ -279,12 +350,12 @@ impl AudioManager {
         };
 
         eprintln!(
-            "[DEBUG] seek_audio request: path={} pos={}ms",
-            path, position_ms
+            "\n[SEEK_CMD] >>> ATTEMPTING SEEK for '{}' to {}ms (channel={:?})",
+            path, position_ms, channel
         );
 
         // 1. Get track state and stop old player first, then release the borrow
-        let (track_vol, was_paused) = {
+        let (track_vol, was_paused, final_vol_ref) = {
             let track = self
                 .get_mut_channel(&channel)
                 .get_mut(&path)
@@ -295,7 +366,7 @@ impl AudioManager {
                 })?;
             let was_paused = track.player.is_paused();
             track.player.stop();
-            (track.volume, was_paused)
+            (track.volume, was_paused, track.final_vol_ref.clone())
         };
 
         eprintln!(
@@ -322,21 +393,32 @@ impl AudioManager {
             err
         })?;
 
-        // Use try_seek for instantaneous jumping.
-        // It's much faster than skip_duration for supported formats.
-        if let Err(e) = source.try_seek(Duration::from_millis(position_ms)) {
-            eprintln!(
-                "[WARNING] try_seek failed ({:?}), the jump might be slow...",
-                e
-            );
-        }
-
         // Wrap for position tracking
-        let source = source.track_position();
+        let source = if let Err(e) = source.try_seek(Duration::from_millis(position_ms)) {
+            // FALLBACK: Se o salto rápido falhar no seu motor, fazemos um salto manual de amostras para garantir o posicionamento.
+            eprintln!("[WARNING] try_seek falhou ({:?}). A usar skip_duration forçado...", e);
+            
+            // Recarregamos o ficheiro para garantir que o skip_duration começa do início
+            let f = File::open(&path).map_err(|e| e.to_string())?;
+            let s = Decoder::try_from(BufReader::new(f)).map_err(|_| "Decoder retry error")?;
+            s.skip_duration(Duration::from_millis(position_ms)).track_position()
+        } else {
+            // Para manter o mesmo tipo de retorno, usamos um skip_duration de 0ms
+            source.skip_duration(Duration::from_millis(0)).track_position()
+        };
+        
         let source = SpectrumSamples::new(source, spectrum_data.clone());
+        let source = UniformSourceIterator::new(source, NonZeroU16::new(2).unwrap(), NonZeroU32::new(44100).unwrap());
+        let source = FixedSampleRate::new(source, 44100);
 
         // 4. Setup new player
-        new_player.append(source);
+        if let (Some(tx), AudioChannel::Music | AudioChannel::Ambience) = (&self.pcm_tx, &channel) {
+            let tx_typed: broadcast::Sender<(u32, Vec<f32>)> = tx.clone();
+            let t_id = hash_path(&path);
+            new_player.append(TeeSource::new(source, tx_typed, final_vol_ref.clone(), t_id));
+        } else {
+            new_player.append(source);
+        }
         let final_vol = track_vol.min(channel_vol).min(master_vol);
         new_player.set_volume(final_vol);
 
@@ -354,7 +436,9 @@ impl AudioManager {
             track.seek_offset_ms = position_ms;
             track.loop_queued = false;
             track.last_pos_ms = 0;
-            eprintln!("[DEBUG] Seek SUCCESSFUL (stayed {}): {}", if was_paused { "paused" } else { "playing" }, path);
+            eprintln!("[DEBUG] Seek SUCCESSFUL (stayed {}): {} at {}ms", if was_paused { "paused" } else { "playing" }, path, position_ms);
+        } else {
+            eprintln!("[ERROR] Seek FAILED: Track '{}' not found in channel {:?}", path, channel);
         }
 
         Ok(())
@@ -377,19 +461,19 @@ impl AudioManager {
     fn update_all_volumes(&mut self) {
         let mv = self.master_volume;
         for track in self.music_tracks.values_mut() {
-            track
-                .player
-                .set_volume(track.volume.min(self.music_volume).min(mv));
+            let fv = track.volume.min(self.music_volume).min(mv);
+            track.player.set_volume(fv);
+            *track.final_vol_ref.lock().unwrap() = fv;
         }
         for track in self.ambience_tracks.values_mut() {
-            track
-                .player
-                .set_volume(track.volume.min(self.ambience_volume).min(mv));
+            let fv = track.volume.min(self.ambience_volume).min(mv);
+            track.player.set_volume(fv);
+            *track.final_vol_ref.lock().unwrap() = fv;
         }
         for track in self.sfx_tracks.values_mut() {
-            track
-                .player
-                .set_volume(track.volume.min(self.sfx_volume).min(mv));
+            let fv = track.volume.min(self.sfx_volume).min(mv);
+            track.player.set_volume(fv);
+            *track.final_vol_ref.lock().unwrap() = fv;
         }
     }
 
@@ -443,7 +527,7 @@ mod tests {
 
     #[test]
     fn test_audio_manager_initialization() {
-        let result = AudioManager::new();
+        let result = AudioManager::new(None);
         if let Ok(manager) = result {
             assert_eq!(manager.master_volume, 1.0);
             assert_eq!(manager.music_volume, 1.0);
@@ -468,6 +552,7 @@ mod tests {
             duration_ms: 5000,
             is_playing: true,
             is_looping: false,
+            spectrum: vec![],
         };
         assert_eq!(status.position_ms, 1000);
         assert_eq!(status.duration_ms, 5000);
@@ -477,7 +562,7 @@ mod tests {
 
     #[test]
     fn test_internal_channel_mapping() {
-        let mut manager = match AudioManager::new() {
+        let mut manager = match AudioManager::new(None) {
             Ok(m) => m,
             Err(_) => return, // Skip if no audio device available in CI/env
         };
@@ -496,7 +581,7 @@ mod tests {
             return;
         }
 
-        let mut manager = match AudioManager::new() {
+        let mut manager = match AudioManager::new(None) {
             Ok(m) => m,
             Err(e) => {
                 println!("No audio device available ({:?}), skipping test", e);
@@ -544,6 +629,122 @@ mod tests {
         assert_eq!(normalize_path(p1), normalize_path(p2));
         assert_eq!(normalize_path(p1), "c:/music/track.mp3");
     }
+
+    #[test]
+    fn test_audio_duration_detection() {
+        let path = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\static\\faa.mp3";
+        if !std::path::Path::new(path).exists() { return; }
+
+        let file = File::open(&path).expect("Could not open test file");
+        let decoder = Decoder::try_from(BufReader::new(file)).expect("Could not decode test file");
+        let duration = decoder.total_duration();
+        
+        // MP3 duration can sometimes be None if headers are weird, but let's check what we get
+        println!("Detected duration: {:?}", duration);
+    }
+
+    #[test]
+    fn test_seek_residency() {
+        let path = "c:\\Users\\Leonardo\\Github Projects\\Ambient-Forge\\static\\faa.mp3";
+        if !std::path::Path::new(path).exists() { return; }
+
+        let mut manager = match AudioManager::new(None) {
+            Ok(m) => m,
+            Err(_) => return,
+        };
+
+        manager.play_audio(path, AudioChannel::Music).expect("Play failed");
+        
+        // Simular que estamos lendo para ter um last_pos_ms > 0
+        if let Some(track) = manager.get_mut_channel(&AudioChannel::Music).get_mut(&normalize_path(path)) {
+            track.last_pos_ms = 1000; 
+        }
+
+        manager.seek_audio(path, AudioChannel::Music, 3000).expect("Seek failed");
+        
+        // Imediatamente após seek, last_pos_ms deve ser 0
+        let track = manager.get_mut_channel(&AudioChannel::Music).get_mut(&normalize_path(path)).unwrap();
+        assert_eq!(track.last_pos_ms, 0, "Last pos should be reset to 0 after seek");
+        assert_eq!(track.seek_offset_ms, 3000, "Offset should be 3000");
+
+        // Status check should not reset it
+        manager.get_track_status(path, AudioChannel::Music);
+        let track_after = manager.get_mut_channel(&AudioChannel::Music).get_mut(&normalize_path(path)).unwrap();
+        assert_eq!(track_after.seek_offset_ms, 3000, "Offset should stay 3000 after first status sync");
+    }
+}
+
+// --- BROADCAST WRAPPER ---
+pub struct TeeSource<S> {
+    inner: S,
+    sender: broadcast::Sender<(u32, Vec<f32>)>,
+    sample_buf: Vec<f32>,
+    vol_ref: Arc<Mutex<f32>>,
+    track_id: u32,
+}
+
+impl<S: Source<Item = f32>> TeeSource<S> {
+    pub fn new(source: S, sender: broadcast::Sender<(u32, Vec<f32>)>, vol_ref: Arc<Mutex<f32>>, track_id: u32) -> Self {
+        Self {
+            inner: source,
+            sender,
+            sample_buf: Vec::with_capacity(1024),
+            vol_ref,
+            track_id,
+        }
+    }
+}
+
+impl<S: Source<Item = f32>> Iterator for TeeSource<S> {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        let s = self.inner.next()?;
+        let vol = *self.vol_ref.lock().unwrap();
+        // apply volume right before it's sent to the clients 
+        self.sample_buf.push(s * vol);
+        
+        if self.sample_buf.len() >= 1024 {
+            let _ = self.sender.send((self.track_id, self.sample_buf.clone()));
+            self.sample_buf.clear();
+        }
+        
+        Some(s)
+    }
+}
+
+impl<S: Source<Item = f32>> Source for TeeSource<S> {
+    fn current_span_len(&self) -> Option<usize> { self.inner.current_span_len() }
+    fn channels(&self) -> NonZero<u16> { self.inner.channels() }
+    fn sample_rate(&self) -> NonZero<u32> { self.inner.sample_rate() }
+    fn total_duration(&self) -> Option<Duration> { self.inner.total_duration() }
+}
+
+pub struct FixedSampleRate<S> {
+    inner: S,
+    rate: NonZero<u32>,
+}
+
+impl<S> FixedSampleRate<S> {
+    pub fn new(inner: S, rate: u32) -> Self {
+        Self {
+            inner,
+            rate: NonZero::new(rate).unwrap(),
+        }
+    }
+}
+
+impl<S: Iterator> Iterator for FixedSampleRate<S> {
+    type Item = S::Item;
+    fn next(&mut self) -> Option<Self::Item> {
+        self.inner.next()
+    }
+}
+
+impl<S: Source<Item = f32>> Source for FixedSampleRate<S> {
+    fn current_span_len(&self) -> Option<usize> { self.inner.current_span_len() }
+    fn channels(&self) -> NonZero<u16> { self.inner.channels() }
+    fn sample_rate(&self) -> NonZero<u32> { self.rate }
+    fn total_duration(&self) -> Option<Duration> { self.inner.total_duration() }
 }
 
 // --- FFT & Spectrum Analysis ---

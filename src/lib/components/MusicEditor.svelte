@@ -40,10 +40,10 @@
 
     async function togglePreview() {
         if (isPlaying) {
-            await invoke("pause_audio", { path: track.path, channel: "music" });
+            await invoke("pause_audio", { path: track.path, channel: track.channel });
             isPlaying = false;
         } else {
-            await invoke("play_audio", { path: track.path, channel: "music" });
+            await invoke("play_audio", { path: track.path, channel: track.channel });
             isPlaying = true;
         }
     }
@@ -59,7 +59,7 @@
         try {
             const status: any = await invoke("get_track_status", {
                 path: track.path,
-                channel: "music",
+                channel: track.channel,
             });
             if (status) {
                 position = status.position_ms;
@@ -74,18 +74,36 @@
     }
 
     async function seek(e: any) {
+        if (!duration) return;
         const pos = parseInt(e.currentTarget.value);
-        position = pos;
-        isDragging = true; // Stay in dragging mode to prevent jumps
-        lastSeekTime = Date.now();
+        console.log("[MusicEditor] JS INPUT CHANGE to:", pos);
+        performSeek(pos);
+    }
 
+    async function handleBarClick(e: MouseEvent) {
+        const bar = e.currentTarget as HTMLDivElement;
+        const rect = bar.getBoundingClientRect();
+        const offsetX = e.clientX - rect.left;
+        const percent = Math.max(0, Math.min(1, offsetX / rect.width));
+        
+        const effectiveDuration = duration || 60000;
+        const newPos = Math.floor(percent * effectiveDuration);
+        
+        console.log("[MusicEditor] JS BAR CLICK to:", newPos, `(${Math.round(percent*100)}%)`);
+        performSeek(newPos);
+    }
+
+    async function performSeek(newPos: number) {
+        position = newPos;
+        isDragging = true;
+        lastSeekTime = Date.now();
         try {
             await invoke("seek_audio", {
                 path: track.path,
-                channel: "music",
-                position_ms: pos,
+                channel: track.channel,
+                positionMs: newPos,
             });
-            await syncStatus(); // Update immediately
+            await syncStatus();
         } catch (err) {
             console.error("[MusicEditor] SEEK FAILED:", err);
         } finally {
@@ -95,7 +113,8 @@
     }
     onMount(async () => {
         try {
-            await invoke("load_audio", { path: track.path, channel: "music" });
+            await invoke("play_audio", { path: track.path, channel: track.channel });
+            await invoke("pause_audio", { path: track.path, channel: track.channel });
         } catch (e) {}
 
         try {
@@ -116,7 +135,7 @@
     async function updateVolume() {
         await invoke("set_volume", {
             path: track.path,
-            channel: "music",
+            channel: track.channel,
             volume: previewVolume,
         });
     }
@@ -139,7 +158,7 @@
     $effect(() => {
         interval = setInterval(
             async () => {
-                if (isDragging) return;
+                if (isDragging || Date.now() - lastSeekTime < 1000) return;
                 await syncStatus();
             },
             isPlaying ? 50 : 500,
@@ -147,9 +166,7 @@
         return () => clearInterval(interval);
     });
 
-    onDestroy(async () => {
-        await invoke("stop_audio", { path: track.path, channel: "music" });
-    });
+
 
     const tags = ["music", "ambience", "sfx"];
 </script>
@@ -177,18 +194,19 @@
                     ></path>
                 </svg>
             </button>
-            <div class="flex-grow min-w-0">
+            <div class="flex-grow min-w-0 relative group">
+                <div class="absolute inset-x-0 -bottom-1 h-0.5 bg-[var(--music-color)]/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <label class="sr-only" for="track-name">Nome da Música</label>
                 <input
+                    id="track-name"
                     type="text"
                     bind:value={track.name}
                     onchange={() => onSave(track)}
-                    class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] focus:ring-4 focus:ring-[var(--music-color)]/10 rounded-xl px-2 sm:px-4 -ml-2 sm:-ml-4 transition-all outline-none w-full truncate"
+                    class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] outline-none w-full truncate placeholder-[var(--text-dim)] focus:text-[var(--music-color)] transition-colors"
+                    title="Clique para editar"
+                    placeholder="Nome da Música"
                 />
-                <p
-                    class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1"
-                >
-                    Editando faixa
-                </p>
+                <p class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1">Configuração de Faixa</p>
             </div>
         </div>
 
@@ -296,14 +314,18 @@
                     <div class="w-full space-y-4">
                         <div class="flex items-center gap-4">
                             <span
-                                class="text-[10px] font-mono text-[var(--text-dim)] w-10"
+                                class="text-[12px] font-mono font-bold text-[var(--text-dim)] w-12"
                                 >{formatTime(position)}</span
                             >
+                            <!-- svelte-ignore a11y_click_events_have_key_events -->
+                            <!-- svelte-ignore a11y_no_static_element_interactions -->
                             <div
-                                class="flex-1 relative h-1.5 bg-[var(--ui-dark)] rounded-full overflow-hidden group"
+                                class="flex-1 relative h-4 bg-[var(--ui-dark)] rounded-full group cursor-pointer flex items-center"
+                                onclick={handleBarClick}
                             >
+                                <div class="absolute inset-x-0 h-1.5 bg-[var(--ui-light)]/10 rounded-full"></div>
                                 <div
-                                    class="absolute left-0 h-full bg-[var(--text-main)] opacity-80 {isDragging
+                                    class="absolute left-0 h-1.5 bg-[var(--text-main)] opacity-80 {isDragging
                                         ? ''
                                         : 'transition-all duration-[400ms] linear'}"
                                     style="width: {duration > 0
@@ -313,17 +335,15 @@
                                 <input
                                     type="range"
                                     min="0"
-                                    max={duration}
+                                    max={duration || 100}
                                     bind:value={position}
                                     oninput={handleInput}
-                                    onmousedown={onDragStart}
-                                    onmouseup={onDragEnd}
                                     onchange={seek}
                                     class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                 />
                             </div>
                             <span
-                                class="text-[10px] font-mono text-[var(--text-dim)] w-10 text-right"
+                                class="text-[12px] font-mono font-bold text-[var(--text-dim)] w-12 text-right"
                                 >{formatTime(duration)}</span
                             >
                         </div>
@@ -337,11 +357,11 @@
                                 title={isPlaying
                                     ? "Pausar preview"
                                     : "Reproduzir preview"}
-                                class="w-20 h-20 flex items-center justify-center bg-[var(--text-main)] text-[var(--ui-dark)] rounded-3xl shadow-2xl hover:scale-105 active:scale-95 transition-all"
+                                class="w-20 h-20 flex items-center justify-center bg-[var(--text-main)] text-[var(--ui-dark)] rounded-3xl shadow-2xl active:scale-95 transition-all"
                             >
                                 {#if isPlaying}
                                     <svg
-                                        class="w-8 h-8"
+                                        class="!w-8 !h-8 !transition-none"
                                         fill="currentColor"
                                         viewBox="0 0 24 24"
                                         ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
@@ -349,7 +369,7 @@
                                     >
                                 {:else}
                                     <svg
-                                        class="w-8 h-8 translate-x-1"
+                                        class="!w-8 !h-8 !transition-none translate-x-1"
                                         fill="currentColor"
                                         viewBox="0 0 24 24"
                                         ><path d="M8 5v14l11-7z"></path></svg

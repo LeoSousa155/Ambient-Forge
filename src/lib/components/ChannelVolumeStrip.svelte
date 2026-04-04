@@ -99,7 +99,7 @@
 
         <!-- The Handle (The Fader Cap) -->
         <div
-            class="absolute w-[calc(100%+8px)] -left-1 h-6 bg-[var(--text-main)] rounded-md shadow-2xl flex flex-col items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing hover:scale-110 z-10 transition-transform duration-75"
+            class="absolute w-[calc(100%+8px)] -left-1 h-6 bg-[var(--text-main)] rounded-md shadow-2xl flex flex-col items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing z-10 transition-transform duration-75"
             style="bottom: calc({value *
                 100}% - 12px); border-bottom: 3px solid {color};"
         >

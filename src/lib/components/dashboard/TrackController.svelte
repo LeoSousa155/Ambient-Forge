@@ -61,7 +61,7 @@
     $effect(() => {
         const interval = setInterval(
             async () => {
-                if (!track.path || isDragging) return;
+                if (!track.path || isDragging || Date.now() - lastSeekTime < 1000) return;
                 await syncStatus();
             },
             track.playing ? 100 : 800,
@@ -94,17 +94,39 @@
     }
 
     async function handleSeek(e: any) {
+        if (!duration) return;
         const newPos = parseInt(e.currentTarget.value);
+        console.log("[TrackController] JS INPUT CHANGE to:", newPos);
+        performSeek(newPos);
+    }
+
+    async function handleBarClick(e: MouseEvent) {
+        const bar = e.currentTarget as HTMLDivElement;
+        const rect = bar.getBoundingClientRect();
+        const offsetX = e.clientX - rect.left;
+        const percent = Math.max(0, Math.min(1, offsetX / rect.width));
+        
+        // Use a default duration of 1 min if we don't know it, just to allow SOME seeking 
+        // effectively treating it as a percentage of a mysterious length.
+        const effectiveDuration = duration || 60000; 
+        const newPos = Math.floor(percent * effectiveDuration);
+        
+        console.log("[TrackController] JS BAR CLICK to:", newPos, `(${Math.round(percent*100)}%)`);
+        performSeek(newPos);
+    }
+
+    async function performSeek(newPos: number) {
         position = newPos;
-        isDragging = true; // Keep it true until we are done
+        isDragging = true;
+        lastSeekTime = Date.now();
 
         try {
             await invoke("seek_audio", {
                 path: track.path,
                 channel: track.channel,
-                position_ms: newPos,
+                positionMs: newPos,
             });
-            await syncStatus(); // Sync immediately
+            await syncStatus();
         } catch (err) {
             console.error("[Dashboard] SEEK FAILED:", err);
         } finally {
@@ -142,18 +164,18 @@
         <!-- Play/Pause Button -->
         <button
             onclick={togglePlay}
-            class="w-12 h-12 shrink-0 flex items-center justify-center rounded-2xl transition-all transform active:scale-95 shadow-xl"
+            class="w-12 h-12 shrink-0 flex items-center justify-center rounded-2xl active:scale-95 shadow-xl transition-colors !scale-100"
             disabled={fileMissing}
             style="background-color: {fileMissing ? 'var(--ui-light)' : (track.playing ? 'var(--text-main)' : channelColorVar)}; color: var(--ui-dark); cursor: {fileMissing ? 'not-allowed' : 'pointer'};"
         >
             {#if track.playing}
-                <svg fill="currentColor" class="w-6 h-6" viewBox="0 0 24 24"
+                <svg fill="currentColor" class="!w-6 !h-6 !transition-none" viewBox="0 0 24 24"
                     ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path></svg
                 >
             {:else}
                 <svg
                     fill="currentColor"
-                    class="w-6 h-6 translate-x-0.5"
+                    class="!w-6 !h-6 !transition-none translate-x-0.5"
                     viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg
                 >
             {/if}
@@ -178,7 +200,7 @@
                 </div>
             {:else}
                 <p
-                    class="text-[10px] font-black uppercase tracking-widest mt-0.5"
+                    class="text-[12px] font-black uppercase tracking-[0.2em] mt-1"
                     style="color: {channelColorVar}"
                 >
                     {track.channel}
@@ -240,7 +262,7 @@
                     ></div>
                 </div>
                 <span
-                    class="text-[10px] font-mono font-black text-[var(--text-dim)] w-8 text-right shrink-0"
+                    class="text-[12px] font-mono font-black text-[var(--text-dim)] w-10 text-right shrink-0"
                 >
                     {Math.round(track.volume * 100)}%
                 </span>
@@ -257,13 +279,13 @@
                         enabled: track.loop,
                     });
                 }}
-                class="w-12 h-12 shrink-0 flex items-center justify-center rounded-2xl border-2 border-[var(--ui-light)] transition-all {track.loop
+                class="w-12 h-12 shrink-0 flex items-center justify-center rounded-2xl border-2 border-[var(--ui-light)] transition-colors !scale-100 {track.loop
                     ? 'bg-[var(--text-main)] text-[var(--ui-dark)] border-[var(--text-main)] shadow-[0_0_15px_var(--text-main)]/30'
                     : 'bg-[var(--ui-dark)] text-[var(--text-dim)] hover:text-[var(--text-main)] hover:border-[var(--text-dim)]'}"
                 title="Repetição Automática"
             >
                 <svg
-                    class="w-6 h-6"
+                    class="!w-6 !h-6 !transition-none"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -281,14 +303,18 @@
 
     <!-- Progress Slider -->
     <div class="flex items-center gap-4 px-2">
-        <span class="text-[9px] font-mono text-[var(--text-dim)] min-w-[30px]"
+        <span class="text-[12px] font-mono font-bold text-[var(--text-dim)] min-w-[40px]"
             >{formatTime(position)}</span
         >
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
-            class="flex-1 relative h-1 bg-[var(--ui-dark)] rounded-full group/seek {fileMissing ? 'opacity-30' : ''}"
+            class="flex-1 relative h-3 bg-[var(--ui-dark)] rounded-full group/seek cursor-pointer flex items-center {fileMissing ? 'opacity-30' : ''}"
+            onclick={handleBarClick}
         >
+            <div class="absolute inset-x-0 h-1 bg-[var(--ui-light)]/10 rounded-full"></div>
             <div
-                class="absolute left-0 h-full rounded-full"
+                class="absolute left-0 h-1 rounded-full"
                 style="width: {progressPercent}%; background-color: {fileMissing ? 'var(--text-dim)' : (track.playing
                     ? 'var(--text-main)'
                     : 'var(--text-dim)')}; opacity: 0.8;"
@@ -296,20 +322,15 @@
             <input
                 type="range"
                 min="0"
-                max={duration}
+                max={duration || 100}
                 value={position}
-                disabled={fileMissing}
+                class="absolute inset-0 w-full h-full opacity-0 {fileMissing ? 'cursor-not-allowed' : 'cursor-pointer'} z-10"
                 oninput={handleInput}
                 onchange={handleSeek}
-                class="absolute inset-0 w-full h-full opacity-0 {fileMissing ? 'cursor-not-allowed' : 'cursor-pointer'} z-10"
+                disabled={fileMissing}
             />
-            <!-- Seek Handle on Hover -->
-            <div
-                class="absolute h-3 w-3 bg-[var(--text-main)] rounded-full -top-1 opacity-0 group-hover/seek:opacity-100 transition-opacity shadow-lg pointer-events-none"
-                style="left: calc({progressPercent}% - 6px)"
-            ></div>
         </div>
-        <span class="text-[9px] font-mono text-[var(--text-dim)] min-w-[30px]"
+        <span class="text-[12px] font-mono font-bold text-[var(--text-dim)] min-w-[40px] text-right"
             >{formatTime(duration)}</span
         >
     </div>

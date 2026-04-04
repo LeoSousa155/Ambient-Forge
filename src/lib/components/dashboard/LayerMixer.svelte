@@ -16,6 +16,7 @@
     }
 
     interface Props {
+        selectedScenarioId?: string;
         scenarioName: string;
         tracks: Track[];
         onUpdate: (track: Track) => void;
@@ -26,10 +27,19 @@
     }
 
     let { 
+        selectedScenarioId,
         scenarioName, 
         tracks = [], 
         onUpdate,
     }: Props = $props();
+
+    function goToEdit() {
+        if (selectedScenarioId) {
+            window.location.href = `/scenarios?edit=${selectedScenarioId}`;
+        } else {
+            window.location.href = "/scenarios";
+        }
+    }
 
     const displayTracks = $derived.by(() => {
         let list = [...tracks];
@@ -58,8 +68,17 @@
         return hasMusic || hasAmbience || hasSfx;
     });
 
+    let broadcastActive = $state(false);
     let intervalId: any;
-    onMount(() => {
+    onMount(async () => {
+        // Fetch initial broadcast state
+        try {
+            const info: any = await invoke("get_server_info");
+            broadcastActive = info[2];
+        } catch (e) {
+            // ...
+        }
+
         intervalId = setInterval(async () => {
             try {
                 const data: any = await invoke("get_global_spectrum");
@@ -122,6 +141,18 @@
                 {/each}
             {/if}
         </div>
+
+        <!-- Broadcast Toggle -->
+        <div class="mt-8 flex justify-center">
+            <button 
+                onclick={async () => broadcastActive = await invoke("toggle_server_broadcast")}
+                class="flex items-center gap-3 px-6 py-2.5 rounded-full border-2 transition-all duration-300 {broadcastActive ? 'bg-[var(--ambient-color)]/20 border-[var(--ambient-color)] text-[var(--ambient-color)] shadow-[0_0_20px_var(--ambient-color)]/30' : 'bg-[var(--ui-dark)]/40 border-[var(--ui-light)] text-[var(--text-dim)] hover:border-[var(--text-main)] hover:text-[var(--text-main)]'}"
+            >
+                <div class="w-2 h-2 rounded-full {broadcastActive ? 'bg-[var(--ambient-color)] animate-ping' : 'bg-[var(--text-dim)]'}"></div>
+                <span class="text-[10px] font-black uppercase tracking-[0.2em]">{broadcastActive ? 'Broadcast Ativo' : 'Ativar Broadcast'}</span>
+                <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071a10 10 0 0114.142 0M2 10V4a2 2 0 012-2h5M4 2v3m0 0L2 4m2 1l2-1"></path></svg>
+            </button>
+        </div>
     </div>
 
     <div class="flex-1 max-w-5xl mx-auto w-full space-y-4 pb-20">
@@ -135,11 +166,14 @@
                 />
             </div>
         {:else}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div
-                class="py-40 flex flex-col items-center justify-center border-2 border-dashed border-[var(--ui-light)] rounded-3xl opacity-30"
+                onclick={goToEdit}
+                class="py-40 flex flex-col items-center justify-center border-2 border-dashed border-[var(--ui-light)] rounded-3xl opacity-30 hover:opacity-60 hover:bg-[var(--ui-light)]/5 cursor-pointer transition-all group"
             >
                 <svg
-                    class="w-16 h-16 mb-6 text-[var(--text-dim)]"
+                    class="w-16 h-16 mb-6 text-[var(--text-dim)] group-hover:text-[var(--text-main)] transition-colors"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -147,13 +181,13 @@
                         stroke-linecap="round"
                         stroke-linejoin="round"
                         stroke-width="2"
-                        d="M9 19V6l12-3v13M9 19c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zM21 16c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z"
+                        d="M12 4v16m8-8H4"
                     ></path></svg
                 >
                 <p
-                    class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]"
+                    class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)] group-hover:text-[var(--text-main)] transition-colors"
                 >
-                    Selecione um cenário para começar
+                    Cenário sem faixas, clica para adicionar
                 </p>
             </div>
         {/each}

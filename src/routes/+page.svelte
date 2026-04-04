@@ -28,17 +28,27 @@
     sfxIds: string[];
   }
 
+  interface Campaign {
+    id: string;
+    name: string;
+    scenarioIds: string[];
+  }
+
   let tracks = $state<Track[]>([]);
   let scenarios = $state<Scenario[]>([]);
+  let campaigns = $state<Campaign[]>([]);
 
   let musicMaster = $state(0.8);
   let ambienceMaster = $state(0.6);
   let sfxMaster = $state(0.5);
   let globalMaster = $state(1.0);
   let selectedScenarioId = $state<string | null>(null);
+  let selectedCampaignId = $state<string>("all");
+  let onlineCharacterIds = $state(new Set<string>());
 
   let store = $state<Store | null>(null);
   let scenariosStore = $state<Store | null>(null);
+  let campaignsStore = $state<Store | null>(null);
   let sessionStore = $state<Store | null>(null);
 
   // Panel states (Overlays)
@@ -56,38 +66,9 @@
       let savedTracks = await store.get<Track[]>("tracks");
 
       // Initialize Default Tracks if empty
-      if (!savedTracks || savedTracks.length === 0) {
-        const defaultTracks: Track[] = [
-          {
-            id: "default-music-1",
-            name: "I Really Want to Stay At Your House",
-            path: BASE_PATH + "I Really Want to Stay At Your House.mp3",
-            playing: false,
-            volume: 0.8,
-            channel: "music",
-            tags: ["music"]
-          },
-          {
-            id: "default-ambient-1",
-            name: "Chuva Relaxante",
-            path: BASE_PATH + "rain.mp3",
-            playing: false,
-            volume: 0.6,
-            channel: "ambience",
-            tags: ["ambience"]
-          },
-          {
-            id: "default-sfx-1",
-            name: "Efeito FAA",
-            path: BASE_PATH + "faa.mp3",
-            playing: false,
-            volume: 1.0,
-            channel: "sfx",
-            tags: ["sfx"]
-          }
-        ];
-        await store.set("tracks", defaultTracks);
-        savedTracks = defaultTracks;
+      if (!savedTracks) {
+        savedTracks = [];
+        await store.set("tracks", savedTracks);
       }
 
       tracks = savedTracks.map((t) => ({ ...t, playing: false }));
@@ -99,23 +80,28 @@
       let savedScenarios = await scenariosStore.get<Scenario[]>("scenarios");
 
       // Initialize Default Scenario if empty
-      if (!savedScenarios || savedScenarios.length === 0) {
-        const defaultScenario: Scenario = {
-          id: "default-scenario",
-          name: "Cenário de Exemplo",
-          musicIds: ["default-music-1"],
-          ambientIds: ["default-ambient-1"],
-          sfxIds: ["default-sfx-1"]
-        };
-        await scenariosStore.set("scenarios", [defaultScenario]);
-        savedScenarios = [defaultScenario];
+      if (!savedScenarios) {
+        savedScenarios = [];
+        await scenariosStore.set("scenarios", savedScenarios);
       }
 
       scenarios = savedScenarios;
 
+      campaignsStore = await Store.load("campaigns.json", {
+        autoSave: true,
+        defaults: { campaigns: [] },
+      });
+      let savedCampaigns = await campaignsStore.get<Campaign[]>("campaigns");
+      if (savedCampaigns) {
+        campaigns = savedCampaigns.map(c => ({
+            ...c,
+            scenarioIds: c.scenarioIds || []
+        }));
+      }
+
       sessionStore = await Store.load("session.json", {
         autoSave: true,
-        defaults: { selectedScenarioId: null },
+        defaults: { selectedScenarioId: null, selectedCampaignId: "all" },
       });
       const lastScenarioId = await sessionStore.get<string | null>(
         "selectedScenarioId",
@@ -127,6 +113,11 @@
         // Auto-select first scenario on first run
         selectedScenarioId = scenarios[0].id;
         sessionStore.set("selectedScenarioId", selectedScenarioId);
+      }
+
+      const lastCampaignId = await sessionStore.get<string>("selectedCampaignId");
+      if (lastCampaignId) {
+        selectedCampaignId = lastCampaignId;
       }
 
       // Map channels for the initial scenario
@@ -148,7 +139,18 @@
       // Initial sync of track play states from backend
       await syncTrackStatuses();
 
-      // Sync initial Master volume to backend
+      // Listen for player connection status
+      const { listen } = await import("@tauri-apps/api/event");
+      listen("player-joined", (event) => {
+          onlineCharacterIds.add(event.payload as string);
+          onlineCharacterIds = new Set(onlineCharacterIds);
+      });
+      listen("player-left", (event) => {
+          onlineCharacterIds.delete(event.payload as string);
+          onlineCharacterIds = new Set(onlineCharacterIds);
+      });
+
+      // Initial Master volume
       await invoke("set_master_volume", { volume: globalMaster });
     } catch (e) {
       console.error("Failed to load stores:", e);
@@ -355,8 +357,15 @@
       </div>
       <div class="flex-1 overflow-hidden">
         <ScenarioSelector
-          {scenarios}
+          scenarios={scenarios}
+          campaigns={campaigns}
           activeId={selectedScenarioId}
+          selectedCampaignId={selectedCampaignId}
+          onlineIds={onlineCharacterIds}
+          onCampaignSelect={(id: string) => {
+            selectedCampaignId = id;
+            sessionStore?.set("selectedCampaignId", id);
+          }}
           onSelect={(id) => {
             handleScenarioSelect(id);
             isLeftVisible = false;
@@ -370,6 +379,7 @@
   <div class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
     {#if selectedScenarioId}
       <LayerMixer
+        {selectedScenarioId}
         scenarioName={selectedScenarioName}
         tracks={activeTracks}
         onUpdate={updateTrack}

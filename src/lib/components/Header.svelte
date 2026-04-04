@@ -3,10 +3,10 @@
     import { onNavigate } from "$app/navigation";
 
     const navItems = [
-        { label: "Dashboard", path: "/", icon: "dashboard" },
+        { label: "Player", path: "/", icon: "dashboard" },
+        { label: "Campanhas", path: "/campaigns", icon: "campaigns" },
         { label: "Cenários", path: "/scenarios", icon: "scenarios" },
         { label: "Músicas", path: "/musics", icon: "musics" },
-        { label: "SFX", path: "/sound-vault", icon: "vault" },
         { label: "Configurações", path: "/settings", icon: "settings" },
     ];
 
@@ -58,8 +58,14 @@
     </button>
 
     <div class="flex items-center gap-3 mr-6 md:mr-12">
-        <img src="/icon.svg" alt="Logo" class="w-8 h-8 md:w-10 md:h-10 drop-shadow-[0_0_8px_rgba(255,224,102,0.3)]" />
-        <h1 class="text-xl md:text-2xl font-black tracking-tighter text-[var(--text-main)]">
+        <img
+            src="/icon.svg"
+            alt="Logo"
+            class="w-8 h-8 md:w-10 md:h-10 drop-shadow-[0_0_8px_rgba(255,224,102,0.3)] shrink-0"
+        />
+        <h1
+            class="text-xl md:text-2xl font-black tracking-tighter text-[var(--text-main)]"
+        >
             AMBIENT <span class="text-[var(--music-color)]">FORGE</span>
         </h1>
     </div>
@@ -69,7 +75,7 @@
         {#each navItems as item}
             <a
                 href={item.path}
-                class="px-5 py-2 rounded-xl transition-all duration-300 text-sm font-bold uppercase tracking-widest {page
+                class="px-5 py-2 rounded-xl transition-all duration-300 text-sm font-bold uppercase tracking-widest shrink-0 {page
                     .url.pathname === item.path
                     ? 'bg-[var(--ui-light)] text-[var(--music-color)] shadow-lg shadow-black/20'
                     : 'text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--ui-light)]/50'}"
@@ -82,7 +88,7 @@
     <div
         class="hidden sm:block text-[10px] text-[var(--text-dim)] font-black uppercase tracking-[0.3em] pl-6 border-l border-[var(--ui-light)]"
     >
-        Engine <span class="text-[var(--text-main)]">v0.1.0</span>
+        Engine <span class="text-[var(--text-main)]">v1.0.0</span>
     </div>
 
     <!-- Mobile Drawer Overlay -->
@@ -128,7 +134,7 @@
                         Versão do App
                     </p>
                     <p class="text-xs font-black text-[var(--text-main)]">
-                        v0.1.1 (Ambient-Forge)
+                        v1.0.0 (Ambient-Forge)
                     </p>
                 </div>
             </div>

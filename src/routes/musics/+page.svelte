@@ -67,38 +67,9 @@
             let savedTracks = await store.get<Track[]>("tracks");
 
             // Initialize Default Tracks if empty
-            if (!savedTracks || savedTracks.length === 0) {
-                const defaultTracks: Track[] = [
-                    {
-                        id: "default-music-1",
-                        name: "I Really Want to Stay At Your House",
-                        path: BASE_PATH + "I Really Want to Stay At Your House.mp3",
-                        playing: false,
-                        volume: 0.8,
-                        channel: "music",
-                        tags: ["music"]
-                    },
-                    {
-                        id: "default-ambient-1",
-                        name: "Chuva Relaxante",
-                        path: BASE_PATH + "rain.mp3",
-                        playing: false,
-                        volume: 0.6,
-                        channel: "ambience",
-                        tags: ["ambience"]
-                    },
-                    {
-                        id: "default-sfx-1",
-                        name: "Efeito FAA",
-                        path: BASE_PATH + "faa.mp3",
-                        playing: false,
-                        volume: 1.0,
-                        channel: "sfx",
-                        tags: ["sfx"]
-                    }
-                ];
-                await store.set("tracks", defaultTracks);
-                savedTracks = defaultTracks;
+            if (!savedTracks) {
+                savedTracks = [];
+                await store.set("tracks", savedTracks);
             }
 
             if (savedTracks) {
@@ -114,16 +85,7 @@
         }
     });
 
-    onDestroy(async () => {
-        // Stop only playing tracks from library during transitions
-        const activeTracks = tracks.filter((t) => t.playing);
-        for (const track of activeTracks) {
-            await invoke("stop_audio", {
-                path: track.path,
-                channel: track.channel,
-            });
-        }
-    });
+
 
     // Periodic sync of library play states and file existence
     $effect(() => {
@@ -445,7 +407,7 @@
                                 e.stopPropagation();
                                 togglePlay(track);
                             }}
-                            class="w-12 h-12 flex items-center justify-center rounded-2xl transition-all active:scale-90 flex-shrink-0 shadow-lg"
+                            class="w-12 h-12 flex items-center justify-center rounded-2xl transition-all active:scale-90 flex-shrink-0 shadow-lg !scale-100"
                             aria-label={track.playing ? "Pausar" : "Reproduzir"}
                             title={track.playing ? "Pausar" : "Reproduzir"}
                             disabled={track.exists === false}
@@ -454,7 +416,7 @@
                             {#if track.playing}
                                 <svg
                                     fill="currentColor"
-                                    class="w-5 h-5"
+                                    class="!w-5 !h-5 !transition-none"
                                     viewBox="0 0 24 24"
                                     ><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
                                     ></path></svg
@@ -462,7 +424,7 @@
                             {:else}
                                 <svg
                                     fill="currentColor"
-                                    class="w-5 h-5 translate-x-0.5"
+                                    class="!w-5 !h-5 !transition-none translate-x-0.5"
                                     viewBox="0 0 24 24"
                                     ><path d="M8 5v14l11-7z"></path></svg
                                 >
@@ -510,7 +472,7 @@
                                 </div>
                             </div>
                             <p
-                                class="text-[10px] text-[var(--text-dim)] break-all opacity-60 leading-relaxed max-w-2xl"
+                                class="text-[11px] text-[var(--text-dim)] break-all opacity-80 leading-relaxed max-w-2xl"
                             >
                                 {track.path}
                             </p>
