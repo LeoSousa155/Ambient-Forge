@@ -184,6 +184,14 @@ fn set_volume(
 }
 
 #[tauri::command]
+fn set_channel_volume(state: State<AppState>, channel: String, volume: f32) -> Result<(), String> {
+    let chan = parse_channel(&channel);
+    let mut manager = state.audio_manager.lock().unwrap();
+    manager.set_channel_volume(chan, volume);
+    Ok(())
+}
+
+#[tauri::command]
 fn set_master_volume(state: State<AppState>, volume: f32) -> Result<(), String> {
     let mut manager = state.audio_manager.lock().unwrap();
     manager.set_master_volume(volume);
@@ -360,6 +368,7 @@ pub fn run() {
             stop_audio,
             seek_audio,
             set_volume,
+            set_channel_volume,
             set_master_volume,
             set_loop,
             get_track_status,

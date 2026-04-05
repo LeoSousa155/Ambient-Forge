@@ -88,7 +88,7 @@
     <div
         class="hidden sm:block text-[10px] text-[var(--text-dim)] font-black uppercase tracking-[0.3em] pl-6 border-l border-[var(--ui-light)]"
     >
-        Engine <span class="text-[var(--text-main)]">v1.0.0</span>
+        Engine <span class="text-[var(--text-main)]">v1.0.1</span>
     </div>
 
     <!-- Mobile Drawer Overlay -->
@@ -134,7 +134,7 @@
                         Versão do App
                     </p>
                     <p class="text-xs font-black text-[var(--text-main)]">
-                        v1.0.0 (Ambient-Forge)
+                        v1.0.1 (Ambient-Forge)
                     </p>
                 </div>
             </div>

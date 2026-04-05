@@ -151,7 +151,7 @@ impl AudioManager {
             AudioChannel::Ambience => self.ambience_volume,
             AudioChannel::Sfx => self.sfx_volume,
         };
-        let final_vol = 1.0_f32.min(channel_vol).min(self.master_volume);
+        let final_vol = 1.0_f32 * f32::min(channel_vol, self.master_volume);
         let final_vol_ref = Arc::new(Mutex::new(final_vol));
 
         if let (Some(tx), AudioChannel::Music | AudioChannel::Ambience) = (&self.pcm_tx, &channel) {
@@ -219,7 +219,7 @@ impl AudioManager {
 
         if let Some(track) = self.get_mut_channel(&channel).get_mut(&path) {
             track.volume = volume;
-            let final_vol = track.volume.min(channel_vol).min(master_vol);
+            let final_vol = track.volume * f32::min(channel_vol, master_vol);
             track.player.set_volume(final_vol);
             *track.final_vol_ref.lock().unwrap() = final_vol;
             eprintln!("[AudioManager] Volume set for {}: {} (final={})", path, volume, final_vol);
@@ -314,7 +314,7 @@ impl AudioManager {
                     } else {
                         track.player.append(source);
                     }
-                    track.player.set_volume(track.volume.min(channel_vol).min(master_vol));
+                    track.player.set_volume(track.volume * f32::min(channel_vol, master_vol));
                     track.player.play();
                     track.seek_offset_ms = 0;
                     track.loop_queued = false;
@@ -419,7 +419,7 @@ impl AudioManager {
         } else {
             new_player.append(source);
         }
-        let final_vol = track_vol.min(channel_vol).min(master_vol);
+        let final_vol = track_vol * f32::min(channel_vol, master_vol);
         new_player.set_volume(final_vol);
 
         // RESPECT ORIGINAL STATE: If it was paused, keep it paused.
@@ -461,17 +461,17 @@ impl AudioManager {
     fn update_all_volumes(&mut self) {
         let mv = self.master_volume;
         for track in self.music_tracks.values_mut() {
-            let fv = track.volume.min(self.music_volume).min(mv);
+            let fv = track.volume * f32::min(self.music_volume, mv);
             track.player.set_volume(fv);
             *track.final_vol_ref.lock().unwrap() = fv;
         }
         for track in self.ambience_tracks.values_mut() {
-            let fv = track.volume.min(self.ambience_volume).min(mv);
+            let fv = track.volume * f32::min(self.ambience_volume, mv);
             track.player.set_volume(fv);
             *track.final_vol_ref.lock().unwrap() = fv;
         }
         for track in self.sfx_tracks.values_mut() {
-            let fv = track.volume.min(self.sfx_volume).min(mv);
+            let fv = track.volume * f32::min(self.sfx_volume, mv);
             track.player.set_volume(fv);
             *track.final_vol_ref.lock().unwrap() = fv;
         }
@@ -538,12 +538,15 @@ mod tests {
 
     #[test]
     fn test_volume_calculation() {
-        let music_vol = 0.8;
-        let master_vol = 0.5;
-        let track_vol = 1.0;
-        let combined = track_vol * music_vol * master_vol;
-        assert_eq!(combined, 0.4);
+        let music_vol: f32 = 0.8;
+        let master_vol: f32 = 0.5;
+        let track_vol: f32 = 0.5;
+        // Calculation using raw comparison to avoid any method ambiguity
+        let eff_channel: f32 = if music_vol < master_vol { music_vol } else { master_vol };
+        let combined: f32 = track_vol * eff_channel;
+        assert_eq!(combined, 0.25);
     }
+
 
     #[test]
     fn test_track_status_derives() {
@@ -701,14 +704,15 @@ impl<S: Source<Item = f32>> Iterator for TeeSource<S> {
         let s = self.inner.next()?;
         let vol = *self.vol_ref.lock().unwrap();
         // apply volume right before it's sent to the clients 
-        self.sample_buf.push(s * vol);
+        let scaled_s = s * vol;
+        self.sample_buf.push(scaled_s);
         
         if self.sample_buf.len() >= 1024 {
             let _ = self.sender.send((self.track_id, self.sample_buf.clone()));
             self.sample_buf.clear();
         }
         
-        Some(s)
+        Some(scaled_s)
     }
 }
 
@@ -818,8 +822,8 @@ fn analyze_spectrum(samples: &[f32]) -> Vec<f32> {
 
         for i in 0..BINS {
             // Logarithmic mapping: more bins for lower frequencies, but also ensuring we cover the whole range
-            let start_pct = (i as f32 / BINS as f32).powf(2.0);
-            let end_pct = ((i + 1) as f32 / BINS as f32).powf(2.0);
+            let start_pct = (i as f32 / BINS as f32).powf(2.0_f32);
+            let end_pct = ((i + 1) as f32 / BINS as f32).powf(2.0_f32);
 
             let start = (start_pct * len as f32) as usize;
             let end = (end_pct * len as f32) as usize;
@@ -828,7 +832,7 @@ fn analyze_spectrum(samples: &[f32]) -> Vec<f32> {
                 let chunk = &data[start..end];
                 let sum: f32 = chunk.iter().map(|(_f, v)| v.val()).sum();
                 // Normalized average * gain
-                bins[i] = (sum / (end - start) as f32).sqrt() * 1.5;
+                bins[i] = (sum / (end - start) as f32).sqrt() * 1.5_f32;
             }
         }
     }
