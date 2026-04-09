@@ -1,6 +1,7 @@
 <script lang="ts">
     import { invoke } from "@tauri-apps/api/core";
     import { onMount, onDestroy } from "svelte";
+    import { t } from "$lib/i18n.svelte";
 
     interface Track {
         id: string;
@@ -196,17 +197,17 @@
             </button>
             <div class="flex-grow min-w-0 relative group">
                 <div class="absolute inset-x-0 -bottom-1 h-0.5 bg-[var(--music-color)]/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                <label class="sr-only" for="track-name">Nome da Música</label>
+                <label class="sr-only" for="track-name">{t.name}</label>
                 <input
                     id="track-name"
                     type="text"
                     bind:value={track.name}
                     onchange={() => onSave(track)}
                     class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] outline-none w-full truncate placeholder-[var(--text-dim)] focus:text-[var(--music-color)] transition-colors"
-                    title="Clique para editar"
-                    placeholder="Nome da Música"
+                    title={t.edit}
+                    placeholder={t.name}
                 />
-                <p class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1">Configuração de Faixa</p>
+                <p class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1">{t.musics}</p>
             </div>
         </div>
 
@@ -229,7 +230,7 @@
                     d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
                 ></path>
             </svg>
-            <span class="sm:hidden text-[10px] font-black uppercase tracking-widest">Remover Áudio</span>
+            <span class="sm:hidden text-[10px] font-black uppercase tracking-widest">{t.remove}</span>
         </button>
     </header>
 
@@ -252,7 +253,7 @@
                     ></div>
                     <span
                         class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)]"
-                        >{track.exists === false ? "Erro de Ficheiro" : (isPlaying ? "Reproduzindo" : "Parado")}</span
+                        >{track.exists === false ? t.error : (isPlaying ? t.player_playing : t.player_stopped)}</span
                     >
                 </div>
             </div>
@@ -266,10 +267,7 @@
                     </div>
                     
                     <div class="space-y-4">
-                        <h4 class="text-xl font-bold text-[var(--text-main)]">Ficheiro não encontrado</h4>
-                        <p class="text-sm text-[var(--text-dim)] max-w-sm mx-auto leading-relaxed">
-                            Não conseguimos localizar o áudio. O ficheiro original pode ter sido movido ou renomeado.
-                        </p>
+                        <h4 class="text-xl font-bold text-[var(--text-main)]">{t.file_not_found}</h4>
                     </div>
 
                     <div class="w-full space-y-3 bg-[var(--ui-dark)]/50 p-6 rounded-3xl border border-red-500/10">
@@ -418,14 +416,8 @@
                     <h3
                         class="text-xs font-black uppercase tracking-widest text-[var(--text-dim)]"
                     >
-                        Tags de Canais
+                        {t.channel_tags}
                     </h3>
-                    <p
-                        class="text-[10px] text-[var(--text-dim)] opacity-60 mt-2"
-                    >
-                        Defina em quais canais esta trilha deve aparecer no
-                        editor de cenários
-                    </p>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3">
@@ -438,10 +430,10 @@
                                   : "var(--sfx-color)"}
                         {@const label =
                             tag === "music"
-                                ? "Músicas"
+                                ? t.channel_music
                                 : tag === "ambience"
-                                  ? "Ambiência"
-                                  : "Efeitos (SFX)"}
+                                  ? t.channel_ambience
+                                  : t.channel_sfx}
 
                         <button
                             onclick={() => {
@@ -500,8 +492,7 @@
                         <p
                             class="text-[10px] text-[var(--music-color)] font-bold uppercase tracking-widest leading-relaxed"
                         >
-                            <span class="mr-2">💡</span> Nenhuma tag definida: Esta
-                            trilha aparecerá em todos os canais por padrão.
+                            <span class="mr-2">💡</span> {t.no_tags_desc}
                         </p>
                     </div>
                 {/if}
@@ -513,13 +504,13 @@
                 <h3
                     class="text-xs font-black uppercase tracking-widest text-[var(--text-dim)]"
                 >
-                    Informações do Ficheiro
+                    {t.file_info}
                 </h3>
                 <div class="space-y-4">
                     <div class="flex flex-col gap-1">
                         <span
                             class="text-[9px] font-black uppercase tracking-widest text-[var(--text-dim)] opacity-50"
-                            >Localização</span
+                            >{t.back}</span
                         >
                         <p
                             class="text-xs font-mono text-zinc-400 break-all bg-[var(--ui-dark)]/50 p-4 rounded-xl border border-[var(--ui-light)]/10"

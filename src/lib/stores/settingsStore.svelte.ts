@@ -1,9 +1,11 @@
 import { Store as TauriStore } from "@tauri-apps/plugin-store";
 import { browser } from "$app/environment";
+import type { Language } from "$lib/i18n.svelte";
 
 export type Theme = "theme-standard" | "theme-light" | "theme-dark" | "theme-dnd" | "theme-cyberpunk" | "theme-galactic";
 
 let currentTheme = $state<Theme>("theme-standard");
+let currentLanguage = $state<Language>("en");
 let fadeDuration = $state<number>(3.0);
 let highQualityAudio = $state<boolean>(true);
 let lowLatencyMode = $state<boolean>(true);
@@ -22,6 +24,7 @@ function applyThemeToDom(theme: Theme) {
 
 export const settingsStore = {
     get theme() { return currentTheme; },
+    version: "1.1.0",
     
     async init() {
         if (!browser) return;
@@ -34,18 +37,21 @@ export const settingsStore = {
                 currentTheme = savedTheme;
                 applyThemeToDom(savedTheme);
             }
+
+            const savedLang = await store.get<Language>("language");
+            if (savedLang) currentLanguage = savedLang;
             
             const savedFade = await store.get<number>("fade_duration");
-            if (savedFade !== null) fadeDuration = savedFade;
+            if (savedFade !== undefined && savedFade !== null) fadeDuration = savedFade;
             
             const savedHq = await store.get<boolean>("high_quality_audio");
-            if (savedHq !== null) highQualityAudio = savedHq;
+            if (savedHq !== undefined && savedHq !== null) highQualityAudio = savedHq;
             
             const savedLat = await store.get<boolean>("low_latency_mode");
-            if (savedLat !== null) lowLatencyMode = savedLat;
+            if (savedLat !== undefined && savedLat !== null) lowLatencyMode = savedLat;
 
             const savedMasterVol = await store.get<number>("master_volume_limit");
-            if (savedMasterVol !== null) masterVolumeLimit = savedMasterVol;
+            if (savedMasterVol !== undefined && savedMasterVol !== null) masterVolumeLimit = savedMasterVol;
 
             const savedQuality = await store.get<"standard" | "high">("broadcast_quality");
             if (savedQuality) broadcastQuality = savedQuality;
@@ -65,6 +71,20 @@ export const settingsStore = {
                 await store.save();
             } catch (error) {
                 console.error("[SettingsStore] Set failed:", error);
+            }
+        }
+    },
+
+    get language() { return currentLanguage; },
+    async setLanguage(newLang: Language) {
+        currentLanguage = newLang;
+        if (browser) {
+            try {
+                if (!store) store = await TauriStore.load("settings.json");
+                await store.set("language", newLang);
+                await store.save();
+            } catch (error) {
+                console.error("[SettingsStore] Set language failed:", error);
             }
         }
     },

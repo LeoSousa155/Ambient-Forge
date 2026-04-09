@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { t } from "$lib/i18n.svelte";
+
     interface Props {
         show: boolean;
         title: string;
@@ -58,13 +60,13 @@
                     onclick={onCancel}
                     class="flex-1 py-4 px-6 rounded-xl border border-[var(--ui-light)] text-xs font-black uppercase tracking-widest text-[var(--text-dim)] hover:bg-[var(--ui-light)] hover:text-white transition-all active:scale-95"
                 >
-                    Cancelar
+                    {t.cancel}
                 </button>
                 <button
                     onclick={onConfirm}
                     class="flex-1 py-4 px-6 rounded-xl bg-red-500 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-red-500/20 hover:bg-red-400 transition-all active:scale-95"
                 >
-                    Remover
+                    {t.remove}
                 </button>
             </div>
         </div>

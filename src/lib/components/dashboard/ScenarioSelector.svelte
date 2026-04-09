@@ -1,5 +1,6 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
+    import { t } from "$lib/i18n.svelte";
 
     interface Scenario {
         id: string;
@@ -62,7 +63,7 @@
                     onchange={(e) => onCampaignSelect(e.currentTarget.value)}
                     class="w-full bg-[var(--ui-dark)] border border-[var(--ui-light)] rounded-xl px-4 py-3 text-xs font-black uppercase tracking-widest text-[var(--text-main)] outline-none focus:border-[var(--music-color)]/50 focus:ring-2 focus:ring-[var(--music-color)]/20 shadow-inner appearance-none cursor-pointer transition-all hover:border-[var(--text-dim)]"
                 >
-                    <option value="all">⭐ Todas Cenas</option>
+                    <option value="all">⭐ {t.all_campaigns}</option>
                     {#each campaigns as camp}
                         <option value={camp.id}>📖 {camp.name}</option>
                     {/each}
@@ -78,7 +79,7 @@
                     class="w-full flex items-center justify-center gap-2 py-2 bg-[var(--sfx-color)]/10 hover:bg-[var(--sfx-color)]/20 text-[var(--sfx-color)] font-black uppercase text-[9px] tracking-widest rounded-lg transition-all border border-[var(--sfx-color)]/20"
                 >
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                    Aceder aos Personagens
+                    {t.characters}
                 </button>
             {/if}
         {/if}
@@ -86,7 +87,7 @@
         <div class="relative">
             <input
                 type="text"
-                placeholder="Procurar cenário..."
+                placeholder={t.search_campaigns}
                 bind:value={searchQuery}
                 class="w-full bg-[var(--ui-dark)] border border-[var(--ui-light)] rounded-xl px-10 py-3 text-sm text-[var(--text-main)] placeholder-[var(--text-dim)] focus:ring-2 focus:ring-[var(--music-color)]/20 focus:border-[var(--music-color)]/50 outline-none transition-all shadow-inner"
             />
@@ -121,7 +122,7 @@
                 <p
                     class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] text-center w-full leading-relaxed"
                 >
-                    {selectedCampaignId !== "all" ? "Nenhum cenário nesta campanha" : "Sem cenários ainda"}
+                    {selectedCampaignId !== "all" ? t.no_campaigns : t.no_scenarios}
                 </p>
             </div>
         {:else}
@@ -169,9 +170,9 @@
                     <div class="flex items-center gap-2 opacity-80">
                         <span
                             class="text-[11px] font-black uppercase tracking-widest text-[var(--text-dim)]"
-                            >{(scenario.musicIds?.length || 0) +
-                                (scenario.ambientIds?.length || 0) +
-                                (scenario.sfxIds?.length || 0)} Sons no total</span
+                             >{(scenario.musicIds?.length || 0) +
+                                 (scenario.ambientIds?.length || 0) +
+                                 (scenario.sfxIds?.length || 0)} {t.total_sounds}</span
                         >
                     </div>
                 </button>
@@ -193,7 +194,7 @@
                 stroke="currentColor"
                 stroke-width="3"><path d="M12 5v14m-7-7h14"></path></svg
             >
-            Gerir Cenários
+            {t.scenarios}
         </button>
     </div>
 </div>

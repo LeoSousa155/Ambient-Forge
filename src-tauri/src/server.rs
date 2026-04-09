@@ -50,14 +50,25 @@ pub async fn start_server(app_handle: tauri::AppHandle) -> Result<u16, String> {
         players: Mutex::new(HashMap::new()),
     });
 
-    let mut build_dir = std::env::current_dir().unwrap_or_default().join("build");
-    if !build_dir.exists() {
-        if let Ok(current) = std::env::current_dir() {
-            if current.ends_with("src-tauri") {
-                build_dir = current.parent().unwrap().join("build");
+    let build_dir = {
+        let res_dir = app_handle.path().resource_dir().unwrap_or_default();
+        let prod_sub_dir = res_dir.join("build");
+        if prod_sub_dir.exists() && prod_sub_dir.join("index.html").exists() {
+            prod_sub_dir
+        } else if res_dir.join("index.html").exists() {
+            res_dir
+        } else {
+            let mut dir = std::env::current_dir().unwrap_or_default().join("build");
+            if !dir.exists() {
+                if let Ok(current) = std::env::current_dir() {
+                    if current.ends_with("src-tauri") {
+                        dir = current.parent().unwrap().join("build");
+                    }
+                }
             }
+            dir
         }
-    }
+    };
     
     let app = Router::new()
         .route("/health", get(|| async { "OK" }))

@@ -3,6 +3,7 @@
     import { open } from "@tauri-apps/plugin-dialog";
     import { Store } from "@tauri-apps/plugin-store";
     import { onMount, onDestroy } from "svelte";
+    import { t } from "$lib/i18n.svelte";
 
     import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
     import MusicEditor from "$lib/components/MusicEditor.svelte";
@@ -253,14 +254,12 @@
             <div class="space-y-6 flex-1">
                 <div>
                     <h1 class="text-3xl md:text-4xl font-black text-[var(--text-main)] tracking-tight">
-                        Biblioteca de <span class="text-[var(--music-color)]"
-                            >Músicas</span
-                        >
+                        {t.musics}
                     </h1>
                     <p
                         class="text-[10px] md:text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
                     >
-                        Importe e gerencie seus arquivos de áudio
+                        {t.musics}
                     </p>
                 </div>
 
@@ -269,7 +268,7 @@
                     <input
                         type="text"
                         bind:value={searchQuery}
-                        placeholder="Procurar músicas..."
+                        placeholder={t.search}
                         class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-[var(--text-main)] placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
                     />
                     <svg
@@ -327,7 +326,7 @@
                                 </svg>
                             </div>
                             <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] group-hover:text-[var(--text-main)] transition-colors">
-                                {selectedTrackIds.length === filteredTracks.length ? 'Desmarcar Todos' : 'Selecionar Todos'}
+                                {selectedTrackIds.length === filteredTracks.length ? t.deselect_all : t.select_all}
                             </span>
                         </label>
 
@@ -341,11 +340,11 @@
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                 </svg>
-                                <span class="text-[10px] font-black uppercase tracking-widest">Apagar Selecionados ({selectedTrackIds.length})</span>
+                                <span class="text-[10px] font-black uppercase tracking-widest">{t.delete_selected} ({selectedTrackIds.length})</span>
                             </button>
                         {:else}
                             <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] opacity-40 italic">
-                                Selecione itens para ações em massa
+                                {t.bulk_action_desc}
                             </span>
                         {/if}
                     </div>
@@ -369,7 +368,7 @@
                         d="M12 4v16m8-8H4"
                     ></path>
                 </svg>
-                Adicionar Arquivos
+                {t.add}
             </button>
         </header>
 
@@ -445,7 +444,7 @@
                                             <svg class="w-3 h-3 text-red-400" fill="currentColor" viewBox="0 0 24 24">
                                                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"></path>
                                             </svg>
-                                            <span class="text-[9px] text-red-400 font-bold uppercase tracking-widest">Erro de Arquivo</span>
+                                            <span class="text-[9px] text-red-400 font-bold uppercase tracking-widest">{t.error}</span>
                                         </div>
                                     {/if}
 
@@ -522,8 +521,8 @@
                         class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]"
                     >
                         {searchQuery
-                            ? "Nenhuma música encontrada"
-                            : "Nenhuma música adicionada"}
+                            ? t.error
+                            : t.no_campaigns}
                     </p>
                 </div>
             {/if}
@@ -540,10 +539,10 @@
 
 <ConfirmationModal
     show={deleteModalShow}
-    title={isBulkDelete ? `Remover ${selectedTrackIds.length} Músicas?` : "Remover Música?"}
+    title={isBulkDelete ? `${t.remove} ${selectedTrackIds.length} ${t.musics}?` : t.confirm_remove_title}
     message={isBulkDelete 
-        ? `Esta ação removerá permanentemente ${selectedTrackIds.length} itens da sua biblioteca. Os ficheiros originais não serão apagados.`
-        : "Esta ação não pode ser desfeita. A música será removida da sua biblioteca, mas o ficheiro original permanecerá no seu computador."}
+        ? `${t.confirm_remove_msg} (${selectedTrackIds.length} items)`
+        : t.confirm_remove_msg}
     onConfirm={confirmRemove}
     onCancel={() => {
         deleteModalShow = false;

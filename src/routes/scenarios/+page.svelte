@@ -3,6 +3,7 @@
     import { invoke } from "@tauri-apps/api/core";
     import { Store } from "@tauri-apps/plugin-store";
     import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
+    import { t } from "$lib/i18n.svelte";
 
     interface Track {
         id: string;
@@ -147,7 +148,7 @@
     function addScenario() {
         const newScenario: Scenario = {
             id: Math.random().toString(36).substr(2, 9),
-            name: "Novo Cenário",
+            name: t.scenarios,
             musicIds: [],
             ambientIds: [],
             sfxIds: [],
@@ -247,14 +248,12 @@
             <div class="space-y-6 flex-1">
                 <div>
                     <h1 class="text-3xl md:text-4xl font-black tracking-tight">
-                        Gestão de <span class="text-[var(--music-color)]"
-                            >Cenários</span
-                        >
+                        {t.scenarios}
                     </h1>
                     <p
                         class="text-[10px] md:text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2"
                     >
-                        Agrupe várias trilhas para cada cena
+                        {t.group_tracks}
                     </p>
                 </div>
 
@@ -308,7 +307,7 @@
                                 <svg class="w-4 h-4 text-[var(--music-color)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
                                 </svg>
-                                <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)] transition-colors">Modo Seleção</span>
+                                <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)] transition-colors">{t.selection_mode}</span>
                             </button>
                         {:else}
                             <label class="flex items-center gap-3 cursor-pointer group">
@@ -356,7 +355,7 @@
                                 }}
                                 class="text-[10px] font-black uppercase tracking-widest text-[var(--text-dim)] hover:text-[var(--text-main)] ml-auto"
                             >
-                                Cancelar
+                                {t.cancel}
                             </button>
                         {/if}
                     </div>
@@ -380,7 +379,7 @@
                         d="M12 4v16m8-8H4"
                     ></path>
                 </svg>
-                Criar Cenário
+                {t.scenarios}
             </button>
         </header>
 
@@ -554,7 +553,7 @@
                     <p
                         class="text-[9px] sm:text-[11px] font-black uppercase tracking-[0.3em] sm:tracking-[0.4em] text-[var(--text-dim)] mt-1"
                     >
-                        Configuração de Cenário
+                        {t.scenarios}
                     </p>
                 </div>
             </div>
@@ -563,7 +562,7 @@
                 onclick={() => requestRemoveScenario(currentScenario.id)}
                 class="w-full sm:w-auto px-6 py-4 rounded-xl border border-red-500/30 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all active:scale-95 whitespace-nowrap"
             >
-                Remover Cenário
+                {t.remove}
             </button>
         </header>
 
@@ -599,10 +598,10 @@
                           : "var(--sfx-color)"}
                 {@const label =
                     type === "music"
-                        ? "Canais de Música"
+                        ? t.channel_music
                         : type === "ambient"
-                          ? "Canais de Ambiência"
-                          : "Efeitos Sonoros (SFX)"}
+                          ? t.channel_ambience
+                          : t.channel_sfx}
 
                 <div
                     class="bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-[2.5rem] overflow-hidden transition-all duration-500 {isExpanded
@@ -691,7 +690,7 @@
                                         class="w-1 h-3 rounded-full"
                                         style="background-color: {color}"
                                     ></div>
-                                    Trilhas Ativas
+                                    {t.active_tracks}
                                 </h4>
                                 <div
                                     class="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar"
@@ -754,13 +753,13 @@
                                     <h4
                                         class="text-[10px] font-black uppercase tracking-widest opacity-50"
                                     >
-                                        Adicionar da Biblioteca
+                                        {t.add_library}
                                     </h4>
                                     <div class="relative w-48">
                                         <input
                                             type="text"
                                             bind:value={trackSearchQuery}
-                                            placeholder="Buscar..."
+                                            placeholder={t.search}
                                             class="w-full bg-[var(--ui-dark)] border border-[var(--ui-light)] rounded-full px-8 py-2 text-[10px] text-[var(--text-main)] placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/30 transition-all font-bold"
                                         />
                                         <svg

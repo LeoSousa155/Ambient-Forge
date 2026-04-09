@@ -5,6 +5,7 @@
   import ScenarioSelector from "$lib/components/dashboard/ScenarioSelector.svelte";
   import LayerMixer from "$lib/components/dashboard/LayerMixer.svelte";
   import ChannelVolumeStrip from "$lib/components/ChannelVolumeStrip.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   interface Track {
     id: string;
@@ -308,7 +309,7 @@
       </div>
       
       <span class="text-[10px] md:text-[12px] font-black uppercase tracking-[0.15em] md:tracking-[0.25em] {isLeftVisible ? 'text-[var(--music-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
-        {isLeftVisible ? 'Fechar' : 'Cenários'}
+        {isLeftVisible ? t.close : t.scenarios}
       </span>
     </button>
   </div>
@@ -323,7 +324,7 @@
       {/if}
 
       <span class="text-[10px] md:text-[12px] font-black uppercase tracking-[0.15em] md:tracking-[0.25em] {isRightVisible ? 'text-[var(--ambient-color)]' : 'text-[var(--text-main)]/90 group-hover:text-[var(--text-main)]'} transition-colors">
-        {isRightVisible ? 'Fechar' : 'Master Mix'}
+        {isRightVisible ? t.close : 'Master Mix'}
       </span>
 
       <div 
@@ -350,7 +351,7 @@
   >
     <div class="h-full w-full bg-[var(--ui-mid)] flex flex-col border-r border-[var(--ui-light)]">
       <div class="p-6 border-b border-[var(--ui-light)] flex items-center justify-between">
-        <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)]">Seletor de Cenários</span>
+        <span class="text-[10px] font-black uppercase tracking-widest text-[var(--text-main)]">{t.scenarios}</span>
         <button onclick={() => (isLeftVisible = false)} class="p-2 text-[var(--text-dim)] hover:text-[var(--text-main)]" aria-label="Fechar Seletor">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2"></path></svg>
         </button>
@@ -397,12 +398,12 @@
           <img src="/icon.svg" alt="Ambient Forge" class="w-32 h-32 relative z-10 drop-shadow-[0_0_15px_rgba(255,224,102,0.4)] opacity-60 group-hover:opacity-100 group-hover:scale-110 transition-all duration-700" />
         </div>
         <h2 class="text-xl font-black uppercase tracking-[0.4em] text-[var(--text-main)] opacity-40">
-          Selecione um Cenário
+          {t.scenarios}
         </h2>
         <p
           class="mt-4 text-[10px] font-bold uppercase tracking-widest text-[var(--text-dim)] opacity-40"
         >
-          Utilize o menu flutuante para carregar a ambiência
+          {t.search_campaigns}
         </p>
       </div>
     {/if}

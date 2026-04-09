@@ -1,14 +1,16 @@
 <script lang="ts">
     import { page } from "$app/state";
     import { onNavigate } from "$app/navigation";
+    import { t } from "$lib/i18n.svelte";
+    import { settingsStore } from "$lib/stores/settingsStore.svelte";
 
-    const navItems = [
-        { label: "Player", path: "/", icon: "dashboard" },
-        { label: "Campanhas", path: "/campaigns", icon: "campaigns" },
-        { label: "Cenários", path: "/scenarios", icon: "scenarios" },
-        { label: "Músicas", path: "/musics", icon: "musics" },
-        { label: "Configurações", path: "/settings", icon: "settings" },
-    ];
+    const navItems = $derived([
+        { label: t.player, path: "/", icon: "dashboard" },
+        { label: t.campaigns, path: "/campaigns", icon: "campaigns" },
+        { label: t.scenarios, path: "/scenarios", icon: "scenarios" },
+        { label: t.musics, path: "/musics", icon: "musics" },
+        { label: t.settings, path: "/settings", icon: "settings" },
+    ]);
 
     let isMenuOpen = $state(false);
 
@@ -88,7 +90,7 @@
     <div
         class="hidden sm:block text-[10px] text-[var(--text-dim)] font-black uppercase tracking-[0.3em] pl-6 border-l border-[var(--ui-light)]"
     >
-        Engine <span class="text-[var(--text-main)]">v1.0.1</span>
+        Engine <span class="text-[var(--text-main)]">v{settingsStore.version}</span>
     </div>
 
     <!-- Mobile Drawer Overlay -->
@@ -123,7 +125,7 @@
                 <div
                     class="px-6 text-[10px] text-[var(--text-dim)] font-black uppercase tracking-[0.3em]"
                 >
-                    Sessão Ativa
+                    {t.active_session}
                 </div>
                 <div
                     class="px-6 py-4 bg-[var(--ui-dark)]/50 rounded-xl border border-[var(--ui-light)]/30"
@@ -131,10 +133,10 @@
                     <p
                         class="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-1"
                     >
-                        Versão do App
+                        {t.app_version}
                     </p>
                     <p class="text-xs font-black text-[var(--text-main)]">
-                        v1.0.1 (Ambient-Forge)
+                        v{settingsStore.version} (Ambient-Forge)
                     </p>
                 </div>
             </div>

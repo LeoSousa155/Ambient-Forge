@@ -4,6 +4,7 @@
     import { invoke } from "@tauri-apps/api/core";
     import { listen } from "@tauri-apps/api/event";
     import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
+    import { t } from "$lib/i18n.svelte";
 
     interface Scenario {
         id: string;
@@ -345,10 +346,10 @@
             <div class="space-y-6 flex-1">
                 <div>
                     <h1 class="text-3xl md:text-4xl font-black tracking-tight">
-                        Gestão de <span class="text-[var(--music-color)]">Campanhas</span>
+                        {t.campaigns}
                     </h1>
                     <p class="text-[10px] md:text-[11px] font-black uppercase tracking-[0.4em] text-[var(--text-dim)] mt-2">
-                        Organize cenários e personagens
+                        {t.search_campaigns}
                     </p>
                 </div>
 
@@ -357,7 +358,7 @@
                     <input
                         type="text"
                         bind:value={searchQuery}
-                        placeholder="Procurar campanhas..."
+                        placeholder={t.search_campaigns}
                         class="w-full bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-2xl px-12 py-4 text-sm text-[var(--text-main)] placeholder-[var(--text-dim)] outline-none focus:border-[var(--music-color)]/50 focus:ring-4 focus:ring-[var(--music-color)]/5 transition-all"
                     />
                     <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-dim)] group-focus-within:text-[var(--music-color)] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -371,7 +372,7 @@
 
             <button onclick={addCampaign} class="w-full md:w-auto bg-[var(--music-color)] hover:bg-[#ffe066] active:scale-95 text-[var(--ui-dark)] font-black uppercase text-[11px] tracking-widest px-8 py-4 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"></path></svg>
-                Criar Campanha
+                {t.create_campaign}
             </button>
         </header>
 
@@ -411,7 +412,7 @@
             {#if filteredCampaigns.length === 0}
                 <div class="col-span-full py-40 flex flex-col items-center justify-center border-2 border-dashed border-[var(--ui-light)] rounded-[2.5rem] opacity-20">
                     <svg class="w-20 h-20 mb-6 text-[var(--text-dim)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
-                    <p class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]">Nenhuma campanha encontrada</p>
+                    <p class="text-xs font-black uppercase tracking-[0.3em] text-[var(--text-dim)]">{t.no_campaigns}</p>
                 </div>
             {/if}
         </section>
@@ -424,21 +425,21 @@
                 </button>
                 <div class="flex-grow min-w-0 relative group">
                     <div class="absolute inset-x-0 -bottom-1 h-0.5 bg-[var(--music-color)]/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <label class="sr-only" for="campaign-name">Nome da Campanha</label>
-                    <input id="campaign-name" type="text" bind:value={currentCampaign.name} onchange={updateCampaignStore} class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] w-full truncate outline-none placeholder-[var(--text-dim)] focus:text-[var(--music-color)] transition-colors" placeholder="Nome da Campanha" />
+                    <label class="sr-only" for="campaign-name">{t.name}</label>
+                    <input id="campaign-name" type="text" bind:value={currentCampaign.name} onchange={updateCampaignStore} class="bg-transparent border-none text-2xl sm:text-4xl font-black text-[var(--text-main)] w-full truncate outline-none placeholder-[var(--text-dim)] focus:text-[var(--music-color)] transition-colors" placeholder={t.name} />
                     
-                    <label class="sr-only" for="campaign-description">Descrição da Campanha</label>
-                    <input id="campaign-description" type="text" bind:value={currentCampaign.description} onchange={updateCampaignStore} placeholder="Descrição detalhada da campanha (clique para editar)" class="bg-transparent border-none text-[9px] sm:text-[11px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] text-[var(--text-dim)] mt-2 w-full outline-none hover:text-[var(--text-main)] focus:text-[var(--music-color)] transition-colors" />
+                    <label class="sr-only" for="campaign-description">{t.description}</label>
+                    <input id="campaign-description" type="text" bind:value={currentCampaign.description} onchange={updateCampaignStore} placeholder={t.description} class="bg-transparent border-none text-[9px] sm:text-[11px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] text-[var(--text-dim)] mt-2 w-full outline-none hover:text-[var(--text-main)] focus:text-[var(--music-color)] transition-colors" />
                 </div>
             </div>
             <button onclick={() => requestRemoveCampaign(currentCampaign.id)} class="w-full sm:w-auto px-6 py-4 rounded-xl border border-red-500/30 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all whitespace-nowrap">
-                Remover Campanha
+                {t.remove}
             </button>
         </header>
 
         <div class="flex gap-4 border-b border-[var(--ui-light)] pb-6 mt-6">
-            <button onclick={() => activeTab = 'scenarios'} class="px-6 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all {activeTab === 'scenarios' ? 'bg-[var(--music-color)] text-[var(--ui-dark)]' : 'bg-transparent text-[var(--text-dim)] hover:text-[var(--text-main)]'}">Cenas na Campanha</button>
-            <button onclick={() => activeTab = 'characters'} class="px-6 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all {activeTab === 'characters' ? 'bg-[var(--music-color)] text-[var(--ui-dark)]' : 'bg-transparent text-[var(--text-dim)] hover:text-[var(--text-main)]'}">Personagens</button>
+            <button onclick={() => activeTab = 'scenarios'} class="px-6 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all {activeTab === 'scenarios' ? 'bg-[var(--music-color)] text-[var(--ui-dark)]' : 'bg-transparent text-[var(--text-dim)] hover:text-[var(--text-main)]'}">{t.scenarios}</button>
+            <button onclick={() => activeTab = 'characters'} class="px-6 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all {activeTab === 'characters' ? 'bg-[var(--music-color)] text-[var(--ui-dark)]' : 'bg-transparent text-[var(--text-dim)] hover:text-[var(--text-main)]'}">{t.characters}</button>
         </div>
 
         {#if activeTab === 'scenarios'}
@@ -448,7 +449,7 @@
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center gap-3">
                             <div class="w-2 h-2 rounded-full bg-[var(--music-color)]"></div>
-                            <h2 class="text-sm font-black uppercase tracking-widest">Cenas Adicionadas</h2>
+                            <h2 class="text-sm font-black uppercase tracking-widest">{t.scenarios}</h2>
                         </div>
                         <span class="text-xs font-bold text-[var(--text-dim)] bg-[var(--ui-dark)] px-3 py-1 rounded-full">{currentCampaign.scenarioIds.length}</span>
                     </div>
@@ -459,7 +460,7 @@
                                 <div class="group flex items-center justify-between bg-[var(--ui-dark)]/50 border border-[var(--ui-light)]/50 p-4 rounded-2xl hover:border-[var(--music-color)]/30 transition-all">
                                     <div class="font-bold">{s.name}</div>
                                     <!-- Use a MINUS sign for detaching a scenario -->
-                                    <button onclick={() => removeScenario(s.id)} class="text-[var(--text-dim)] hover:text-red-400 opacity-0 group-hover:opacity-100 p-2 transition-all" title="Remover da Campanha">
+                                    <button onclick={() => removeScenario(s.id)} class="text-[var(--text-dim)] hover:text-red-400 opacity-0 group-hover:opacity-100 p-2 transition-all" title={t.remove}>
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
                                     </button>
                                 </div>
@@ -475,7 +476,7 @@
                 <div class="flex-1 bg-[var(--ui-mid)]/30 border border-[var(--ui-light)]/50 rounded-[2rem] p-6 lg:p-8 flex flex-col h-[600px]">
                     <div class="flex items-center gap-3 mb-6">
                         <svg class="w-4 h-4 text-[var(--text-dim)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                        <input type="text" bind:value={sceneSearchQuery} placeholder="Procurar todas as cenas..." class="bg-transparent border-none outline-none text-sm font-bold w-full placeholder-[var(--text-dim)]" />
+                        <input type="text" bind:value={sceneSearchQuery} placeholder={t.search_campaigns} class="bg-transparent border-none outline-none text-sm font-bold w-full placeholder-[var(--text-dim)]" />
                     </div>
                     <div class="flex-1 overflow-y-auto space-y-3 custom-scrollbar pr-2">
                         {#each availableScenarios as s}
@@ -490,8 +491,8 @@
         {:else if activeTab === 'characters'}
             <section class="bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-[2rem] overflow-hidden flex flex-col">
                 <div class="flex justify-between items-center px-6 py-4 border-b border-[var(--ui-light)] bg-[var(--ui-dark)]">
-                    <h2 class="font-black uppercase tracking-widest text-xs text-[var(--text-main)]">Gestão de Personagens</h2>
-                    <button onclick={addCharacter} class="text-[10px] font-black uppercase text-[var(--ui-dark)] tracking-widest px-4 py-2 bg-[var(--music-color)] rounded-lg hover:bg-[#ffe066] transition-all">Novo Personagem</button>
+                    <h2 class="font-black uppercase tracking-widest text-xs text-[var(--text-main)]">{t.characters}</h2>
+                    <button onclick={addCharacter} class="text-[10px] font-black uppercase text-[var(--ui-dark)] tracking-widest px-4 py-2 bg-[var(--music-color)] rounded-lg hover:bg-[#ffe066] transition-all">{t.add} {t.player}</button>
                 </div>
                 
                 {#if currentCampaign.characters.length === 0}
@@ -501,8 +502,8 @@
                         <table class="w-full text-left text-sm text-[var(--text-main)]">
                             <thead class="bg-[var(--ui-dark)]/50 border-b border-[var(--ui-light)]">
                                 <tr>
-                                    <th class="px-6 py-4 font-black text-xs uppercase tracking-widest text-[var(--text-dim)]">Nome</th>
-                                    <th class="px-6 py-4 font-black text-xs uppercase tracking-widest text-[var(--text-dim)]">Sons Especiais (SFX)</th>
+                                    <th class="px-6 py-4 font-black text-xs uppercase tracking-widest text-[var(--text-dim)]">{t.name}</th>
+                                    <th class="px-6 py-4 font-black text-xs uppercase tracking-widest text-[var(--text-dim)]">{t.sfx}</th>
                                     <th class="px-6 py-4 font-black text-xs uppercase tracking-widest text-[var(--text-dim)] w-24 text-center">QR Code</th>
                                     <th class="px-4 py-4 w-10"></th>
                                 </tr>
@@ -523,11 +524,11 @@
                                                  <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full {onlineCharacterIds.has(char.id) ? 'bg-green-500/20 border-green-500/30' : 'bg-red-500/10 border-red-500/20 opacity-40'} border transition-all shrink-0">
                                                      <div class="w-1 h-1 rounded-full {onlineCharacterIds.has(char.id) ? 'bg-green-500 animate-pulse' : 'bg-red-500/40'}"></div>
                                                      <span class="text-[8px] font-black uppercase tracking-tighter {onlineCharacterIds.has(char.id) ? 'text-green-400' : 'text-red-400/80'}">
-                                                         {onlineCharacterIds.has(char.id) ? 'LIGADO' : 'OFF'}
+                                                         {onlineCharacterIds.has(char.id) ? t.online : 'OFF'}
                                                      </span>
                                                  </div>
                                             </div>
-                                            <div class="text-[9px] uppercase font-bold text-[var(--text-dim)] mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Clicar para Editar</div>
+                                            <div class="text-[9px] uppercase font-bold text-[var(--text-dim)] mt-1 opacity-0 group-hover:opacity-100 transition-opacity">{t.edit}</div>
                                         </td>
                                         <td class="px-6 py-4">
                                             <div class="flex flex-wrap gap-2">
@@ -604,8 +605,8 @@
                         </div>
                         <div class="flex-grow min-w-0">
                             <label class="sr-only" for="character-name-edit">Nome do Personagem</label>
-                            <input id="character-name-edit" type="text" bind:value={activeChar.name} onchange={updateCampaignStore} class="bg-transparent border-none text-2xl font-black text-[var(--text-main)] w-full outline-none placeholder-[var(--text-dim)] focus:text-[var(--music-color)] border-b border-transparent focus:border-[var(--music-color)] transition-all pb-1" placeholder="Nome do Personagem" />
-                            <p class="text-[10px] font-black uppercase text-[var(--text-dim)] tracking-widest mt-1">Configuração de Personagem</p>
+                            <input id="character-name-edit" type="text" bind:value={activeChar.name} onchange={updateCampaignStore} class="bg-transparent border-none text-2xl font-black text-[var(--text-main)] w-full outline-none placeholder-[var(--text-dim)] focus:text-[var(--music-color)] border-b border-transparent focus:border-[var(--music-color)] transition-all pb-1" placeholder={t.name} />
+                            <p class="text-[10px] font-black uppercase text-[var(--text-dim)] tracking-widest mt-1">{t.characters}</p>
                         </div>
                     </div>
                 </header>
@@ -614,7 +615,7 @@
                     <p class="text-xs font-bold uppercase tracking-widest text-[var(--text-dim)] mb-4">Adicionar / Remover Efeitos Sonoros</p>
                     <div class="flex items-center gap-3 bg-[var(--ui-mid)] border border-[var(--ui-light)] rounded-xl px-4 py-3">
                         <svg class="w-4 h-4 text-[var(--text-dim)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                        <input type="text" bind:value={sfxSearchQuery} placeholder="Procurar SFX..." class="w-full bg-transparent border-none outline-none text-sm text-[var(--text-main)] placeholder-[var(--text-dim)]" />
+                        <input type="text" bind:value={sfxSearchQuery} placeholder={t.search_campaigns} class="w-full bg-transparent border-none outline-none text-sm text-[var(--text-main)] placeholder-[var(--text-dim)]" />
                     </div>
                 </div>
 
@@ -660,7 +661,7 @@
             onclick={e => e.stopPropagation()}
         >
             <div class="text-center">
-                <p class="text-[10px] font-black uppercase tracking-[0.3em] text-black/40 mb-2">Conectar Personagem</p>
+                <p class="text-[10px] font-black uppercase tracking-[0.3em] text-black/40 mb-2">{t.connect_character}</p>
                 <h2 class="text-2xl font-black text-black leading-tight uppercase tracking-tighter">{char?.name}</h2>
             </div>
             
@@ -670,7 +671,7 @@
                         <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mb-4 shadow-lg">
                             <svg class="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
                         </div>
-                        <h3 class="text-white font-black uppercase tracking-widest text-sm mb-1">Player Ligado!</h3>
+                        <h3 class="text-white font-black uppercase tracking-widest text-sm mb-1">{t.online}</h3>
                         <p class="text-white/70 text-[9px] font-bold uppercase leading-relaxed">Dispositivo sincronizado</p>
                     </div>
                 {:else}
@@ -688,7 +689,7 @@
 
             {#if !onlineCharacterIds.has(showingQrCharId)}
                 <p class="text-[10px] font-bold text-black/30 max-w-[200px] text-center leading-relaxed">
-                    APONTE A CÂMARA DO DISPOSITIVO<br/>OU ACEDA A: http://{serverIp}:{serverPort}/player/{showingQrCharId}
+                    {t.scan_qr}<br/>{t.or_access}: http://{serverIp}:{serverPort}/player/{showingQrCharId}
                 </p>
             {/if}
 
@@ -696,7 +697,7 @@
                 onclick={() => showingQrCharId = null}
                 class="w-full py-4 {onlineCharacterIds.has(showingQrCharId) ? 'bg-green-600' : 'bg-black'} text-white font-black uppercase text-xs tracking-widest rounded-2xl hover:opacity-90 transition-all"
             >
-                {onlineCharacterIds.has(showingQrCharId) ? 'Concluído' : 'Fechar'}
+                {onlineCharacterIds.has(showingQrCharId) ? t.save : t.close}
             </button>
         </div>
     </div>
