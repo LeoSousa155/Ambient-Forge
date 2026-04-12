@@ -44,6 +44,14 @@ jobs:
       - name: install frontend dependencies
         run: npm install
 
+      - name: Cache SvelteKit
+        uses: actions/cache@v4
+        with:
+          path: .svelte-kit
+          key: ${{ runner.os }}-sveltekit-${{ hashFiles('package-lock.json', 'src/**/*.svelte') }}
+          restore-keys: |
+            ${{ runner.os }}-sveltekit-
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

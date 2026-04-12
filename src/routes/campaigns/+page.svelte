@@ -688,9 +688,28 @@
             </div>
 
             {#if !onlineCharacterIds.has(showingQrCharId)}
-                <p class="text-[10px] font-bold text-black/30 max-w-[200px] text-center leading-relaxed">
-                    {t.scan_qr}<br/>{t.or_access}: http://{serverIp}:{serverPort}/player/{showingQrCharId}
-                </p>
+                <div class="space-y-4 w-full">
+                    <p class="text-[10px] font-bold text-black/30 text-center leading-relaxed">
+                        {t.scan_qr}<br/>{t.or_access}: <span class="text-black/60">http://{serverIp}:{serverPort}/player/{showingQrCharId}</span>
+                    </p>
+
+                    <div class="bg-zinc-50 border border-zinc-100 rounded-2xl p-4 space-y-2">
+                        <div class="flex items-center gap-2 text-zinc-400">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span class="text-[9px] font-black uppercase tracking-widest">{t.connection_issues}</span>
+                        </div>
+                        <p class="text-[9px] text-zinc-500 leading-relaxed">
+                            {t.firewall_error_desc}
+                        </p>
+                        <button 
+                            onclick={() => invoke("open_firewall_settings")}
+                            class="text-[9px] font-black text-blue-600 hover:text-blue-700 hover:underline uppercase tracking-widest flex items-center gap-1.5 transition-colors"
+                        >
+                            {t.open_firewall_settings}
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                        </button>
+                    </div>
+                </div>
             {/if}
 
             <button 

@@ -157,6 +157,7 @@
 
         socket.onopen = () => {
             isConnected = true;
+            connectionError = null;
             if (socket?.readyState === WebSocket.OPEN) {
                 socket.send(JSON.stringify({
                     character_id: characterId,
@@ -165,6 +166,17 @@
                     emitter_id: sessionId
                 }));
             }
+        };
+
+        socket.onclose = () => {
+            isConnected = false;
+            if (!connectionError) connectionError = "Ligação encerrada pelo Mestre.";
+        };
+
+        socket.onerror = (err) => {
+            isConnected = false;
+            connectionError = "Erro de conexão: O Mestre está inacessível.";
+            console.error("WS Error:", err);
         };
 
         socket.onmessage = async (event) => {

@@ -88,6 +88,9 @@ export const translations = {
         confirm_remove_msg: "Esta ação removerá o item da biblioteca. O ficheiro original permanecerá no computador.",
         active_session: "Sessão Ativa",
         app_version: "Versão do App",
+        connection_issues: "Problemas de Ligação?",
+        firewall_error_desc: "Se o dispositivo não ligar, verifica se a App tem permissão na Firewall do Sistema.",
+        open_firewall_settings: "Abrir Definições da Firewall",
     },
     en: {
         settings: "Settings",
@@ -174,6 +177,9 @@ export const translations = {
         confirm_remove_msg: "This action will remove the item from the library. The original file will remain on your computer.",
         active_session: "Active Session",
         app_version: "App Version",
+        connection_issues: "Connection Issues?",
+        firewall_error_desc: "If the device doesn't connect, check if the App has permission in the System Firewall.",
+        open_firewall_settings: "Open Firewall Settings",
     },
     es: {
         settings: "Ajustes",
@@ -260,6 +266,9 @@ export const translations = {
         confirm_remove_msg: "Esta acción eliminará el elemento de la biblioteca. El archivo original permanecerá en el equipo.",
         active_session: "Sesión Activa",
         app_version: "Versión del App",
+        connection_issues: "¿Problemas de Conexión?",
+        firewall_error_desc: "Si el dispositivo no se conecta, verifica si la App tiene permiso en el Firewall del Sistema.",
+        open_firewall_settings: "Abrir Ajustes del Firewall",
     },
     fr: {
         settings: "Paramètres",
@@ -346,6 +355,9 @@ export const translations = {
         confirm_remove_msg: "Cette action supprimera l'élément de la bibliothèque. Le fichier original restera sur l'ordinateur.",
         active_session: "Session Active",
         app_version: "Version de l'App",
+        connection_issues: "Problèmes de Connexion ?",
+        firewall_error_desc: "Si l'appareil ne se connecte pas, vérifiez si l'App est autorisée dans le pare-feu du système.",
+        open_firewall_settings: "Ouvrir les paramètres du pare-feu",
     },
     de: {
         settings: "Einstellungen",
@@ -432,6 +444,9 @@ export const translations = {
         confirm_remove_msg: "Diese Aktion entfernt das Element aus der Bibliothek. Die Originaldatei verbleibt auf dem Computer.",
         active_session: "Aktive Sitzung",
         app_version: "App-Version",
+        connection_issues: "Verbindungsprobleme?",
+        firewall_error_desc: "Wenn das Gerät keine Verbindung herstellt, prüfen Sie, ob die App in der System-Firewall zugelassen ist.",
+        open_firewall_settings: "Firewall-Einstellungen öffnen",
     },
     it: {
         settings: "Impostazioni",
@@ -518,6 +533,9 @@ export const translations = {
         confirm_remove_msg: "Questa azione rimuoverà l'elemento dalla libreria. Il file originale rimarrà sul computer.",
         active_session: "Sessione Attiva",
         app_version: "Versione App",
+        connection_issues: "Problemi di Connessione?",
+        firewall_error_desc: "Se il dispositivo non si connette, controlla se l'App ha i permessi nel Firewall del Sistema.",
+        open_firewall_settings: "Apri Impostazioni Firewall",
     },
 } as const;
 

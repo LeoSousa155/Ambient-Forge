@@ -52,21 +52,40 @@ pub async fn start_server(app_handle: tauri::AppHandle) -> Result<u16, String> {
 
     let build_dir = {
         let res_dir = app_handle.path().resource_dir().unwrap_or_default();
-        let prod_sub_dir = res_dir.join("build");
-        if prod_sub_dir.exists() && prod_sub_dir.join("index.html").exists() {
-            prod_sub_dir
-        } else if res_dir.join("index.html").exists() {
+        let current_exe_dir = std::env::current_exe().ok()
+            .and_then(|p| p.parent().map(|parent| parent.to_path_buf()))
+            .unwrap_or_default();
+        
+        println!("[SERVER] Resource Dir: {:?}", res_dir);
+        println!("[SERVER] Executable Dir: {:?}", current_exe_dir);
+
+        // Tentativa 1: No diretório de recursos (Tauri 2 standard)
+        if res_dir.join("index.html").exists() {
+            println!("[SERVER] Found assets in resource root: {:?}", res_dir);
             res_dir
-        } else {
-            let mut dir = std::env::current_dir().unwrap_or_default().join("build");
-            if !dir.exists() {
-                if let Ok(current) = std::env::current_dir() {
-                    if current.ends_with("src-tauri") {
-                        dir = current.parent().unwrap().join("build");
-                    }
-                }
+        } 
+        // Tentativa 2: Subpasta 'build' dentro dos recursos (Comum se bundle mantiver estrutura)
+        else if res_dir.join("build").join("index.html").exists() {
+            let p = res_dir.join("build");
+            println!("[SERVER] Found assets in resource/build subfolder: {:?}", p);
+            p
+        }
+        // Tentativa 3: Mesma pasta do Executável + build (Fallback para portáteis manuais)
+        else if current_exe_dir.join("build").join("index.html").exists() {
+            let p = current_exe_dir.join("build");
+            println!("[SERVER] Found assets in executable/build folder: {:?}", p);
+            p
+        }
+        else {
+            // Última tentativa: Desenvolvimento
+            let dev_dir = std::env::current_dir().unwrap_or_default().join("build");
+            if dev_dir.join("index.html").exists() {
+                println!("[SERVER] Using development build dir: {:?}", dev_dir);
+                dev_dir
+            } else {
+                eprintln!("[SERVER] CRITICAL ERROR: Could not find index.html in any of the expected locations!");
+                dev_dir // Retorna o último dev_dir mesmo que falhe, para evitar pânico
             }
-            dir
         }
     };
     
@@ -111,6 +130,7 @@ async fn ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<Arc<SharedState>>,
 ) -> impl IntoResponse {
+    println!("[WS] Upgrade request received");
     ws.on_upgrade(|socket| handle_socket(socket, state))
 }
 
@@ -160,10 +180,14 @@ async fn handle_socket(socket: WebSocket, state: Arc<SharedState>) {
     let handle_for_cleanup = app_handle.clone();
 
     // Envio (Master -> Player): Mensagens de comando e Fluxo Binário de Áudio
-    let mut pcm_rx = app_state.pcm_tx.subscribe();
     let char_id_for_send = char_id_clone.clone();
+    let broadcast_mode = app_state.broadcast_mode.clone();
+    let pcm_tx = app_state.pcm_tx.clone();
+    
     let mut send_task = tokio::spawn(async move {
+        let mut pcm_rx = pcm_tx.subscribe();
         let mut pcm_chunk_count = 0;
+        let mut total_frames_seen = 0;
         loop {
             tokio::select! {
                 // 1. Comandos de SFX e Estado (JSON)
@@ -179,6 +203,20 @@ async fn handle_socket(socket: WebSocket, state: Arc<SharedState>) {
                 pcm_res = pcm_rx.recv() => {
                     match pcm_res {
                         Ok((track_id, samples)) => {
+                            total_frames_seen += 1;
+                            let broadcast_on = { *broadcast_mode.lock().unwrap() };
+                            
+                            if !broadcast_on {
+                                if total_frames_seen % 500 == 0 {
+                                    println!("[DEBUG-PCM] Broadcast is OFF. Skipping frame #{} (track: {})", total_frames_seen, track_id);
+                                }
+                                continue;
+                            }
+
+                            if total_frames_seen % 500 == 0 {
+                                println!("[DEBUG-PCM] Broadcast is ON. Sending frame #{} ({} samples) to {}", total_frames_seen, samples.len(), char_id_for_send);
+                            }
+
                             let mut bytes = Vec::with_capacity(4 + samples.len() * 2);
                             bytes.extend_from_slice(&track_id.to_le_bytes());
                             for &s in &samples {
@@ -187,12 +225,12 @@ async fn handle_socket(socket: WebSocket, state: Arc<SharedState>) {
                                 bytes.extend_from_slice(&s_int.to_le_bytes());
                             }
                             if sender.send(Message::Binary(bytes.into())).await.is_err() {
-                                eprintln!("[WS] Failed to send PCM data to {}", char_id_for_send);
+                                println!("[WS] Failed to send PCM data to {}", char_id_for_send);
                                 break;
                             }
                             pcm_chunk_count += 1;
                             if pcm_chunk_count % 100 == 1 {
-                                eprintln!("[WS] Sent {} PCM chunks to {} (latest chunk size: {} samples)", pcm_chunk_count, char_id_for_send, samples.len());
+                                println!("[WS] Sent {} PCM chunks to {} (latest chunk size: {} samples)", pcm_chunk_count, char_id_for_send, samples.len());
                             }
                         }
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {

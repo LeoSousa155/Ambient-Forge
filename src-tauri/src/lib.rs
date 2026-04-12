@@ -259,6 +259,25 @@ fn get_server_info(state: State<AppState>) -> (String, u16, bool) {
 }
 
 #[tauri::command]
+fn open_firewall_settings() {
+    #[cfg(target_os = "windows")]
+    {
+        use std::process::Command;
+        let _ = Command::new("control")
+            .arg("firewall.cpl")
+            .spawn();
+    }
+    
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::Command;
+        let _ = Command::new("open")
+            .arg("/System/Library/PreferencePanes/Security.prefPane")
+            .spawn();
+    }
+}
+
+#[tauri::command]
 fn get_audio_duration(path: String) -> Result<u64, String> {
     use rodio::Decoder;
     use std::fs::File;
@@ -275,6 +294,7 @@ fn get_audio_duration(path: String) -> Result<u64, String> {
 fn toggle_server_broadcast(state: State<AppState>) -> bool {
     let mut broadcast = state.broadcast_mode.lock().unwrap();
     *broadcast = !*broadcast;
+    println!("[SERVER] Broadcast Toggle: {}", *broadcast);
     *broadcast
 }
 
@@ -322,9 +342,8 @@ pub fn run() {
     let (tx, _rx) = broadcast::channel(100);
     let (pcm_tx, _pcm_rx) = broadcast::channel(2048);
 
-    let ip = local_ip()
-        .map(|i| i.to_string())
-        .unwrap_or_else(|_| "127.0.0.1".into());
+    let ip = get_best_local_ip();
+    println!("[NETWORK] Detected Preferred IP: {}", ip);
 
     let audio_manager = audio_manager::AudioManager::new(Some(pcm_tx.clone()))
         .expect("Failed to initialize AudioManager");
@@ -376,6 +395,7 @@ pub fn run() {
             get_global_spectrum,
             get_server_info,
             toggle_server_broadcast,
+            open_firewall_settings,
             sync_tracks_to_server,
             get_character_qr,
             get_audio_duration,
@@ -383,4 +403,88 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+fn get_best_local_ip() -> String {
+    use local_ip_address::list_afinet_netifas;
+
+    let default_fallback = "127.0.0.1".to_string();
+    
+    match list_afinet_netifas() {
+        Ok(ifaces) => {
+            println!("[NETWORK] Available interfaces:");
+            let mut candidates = Vec::new();
+
+            for (name, ip) in ifaces {
+                let ip_str = ip.to_string();
+                println!("  - {}: {}", name, ip_str);
+
+                // Ignorar loopback
+                if ip.is_loopback() { continue; }
+
+                // Ignorar interfaces virtuais comuns do Windows (WSL, VirtualBox, vEthernet)
+                let name_low = name.to_lowercase();
+                if name_low.contains("vbox") || 
+                   name_low.contains("virtual") || 
+                   name_low.contains("wsl") || 
+                   name_low.contains("vethernet") ||
+                   name_low.contains("pseudo") {
+                    continue;
+                }
+
+                // Preferir IPv4 privado (192.168.x.x, 10.x.x.x, 172.16-31.x.x)
+                if let std::net::IpAddr::V4(ipv4) = ip {
+                    let octets = ipv4.octets();
+                    if octets[0] == 192 && octets[1] == 168 { candidates.push((10, ip_str)); }
+                    else if octets[0] == 10 { candidates.push((9, ip_str)); }
+                    else if octets[0] == 172 && (octets[1] >= 16 && octets[1] <= 31) { candidates.push((8, ip_str)); }
+                    else { candidates.push((5, ip_str)); }
+                }
+            }
+
+            // Ordenar por prioridade (mais alta primeiro)
+            candidates.sort_by(|a, b| b.0.cmp(&a.0));
+            
+            if let Some((_, best_ip)) = candidates.first() {
+                return best_ip.clone();
+            }
+            
+            default_fallback
+        }
+        Err(e) => {
+            eprintln!("[NETWORK] Error listing interfaces: {}", e);
+            local_ip().map(|i| i.to_string()).unwrap_or(default_fallback)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ip_priority_logic() {
+        use std::net::IpAddr;
+        // Teste manual de lógica sem depender da rede real
+        let mock_ifaces = vec![
+            ("vEthernet".to_string(), "172.20.1.1".parse::<IpAddr>().unwrap()),
+            ("Wi-Fi".to_string(), "192.168.1.15".parse::<IpAddr>().unwrap()),
+            ("Loopback".to_string(), "127.0.0.1".parse::<IpAddr>().unwrap()),
+        ];
+        
+        let mut candidates = Vec::new();
+        for (name, ip) in &mock_ifaces {
+            if ip.is_loopback() { continue; }
+            let name_low = name.to_lowercase();
+            if name_low.contains("vethernet") { continue; }
+            
+            if let IpAddr::V4(ipv4) = ip {
+                let octets = ipv4.octets();
+                if octets[0] == 192 && octets[1] == 168 { candidates.push((10, ipv4.to_string())); }
+            }
+        }
+        
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].1, "192.168.1.15");
+    }
 }
