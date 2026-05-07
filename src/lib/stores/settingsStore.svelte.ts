@@ -24,7 +24,7 @@ function applyThemeToDom(theme: Theme) {
 
 export const settingsStore = {
     get theme() { return currentTheme; },
-    version: "1.1.2",
+    version: "1.1.3",
     
     async init() {
         if (!browser) return;

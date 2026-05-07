@@ -2,7 +2,7 @@
     import { invoke } from "@tauri-apps/api/core";
     import { open } from "@tauri-apps/plugin-dialog";
     import { Store } from "@tauri-apps/plugin-store";
-    import { onMount, onDestroy } from "svelte";
+    import { onMount } from "svelte";
     import { t } from "$lib/i18n.svelte";
 
     import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
@@ -86,6 +86,8 @@
         }
     });
 
+    // --- Per-track Spectrum ---
+    let trackSpectra = $state<Map<string, number[]>>(new Map());
 
 
     // Periodic sync of library play states and file existence
@@ -112,6 +114,11 @@
                             };
                             changed = true;
                         }
+                        // Capture per-track spectrum
+                        if (status?.spectrum?.length) {
+                            trackSpectra.set(track.id, status.spectrum);
+                            trackSpectra = new Map(trackSpectra);
+                        }
                     } catch (e) {
                         if (track.playing) {
                             updated[i] = { ...track, playing: false };
@@ -124,7 +131,7 @@
                     tracks = updated;
                 }
             },
-            tracks.some((t) => t.playing) ? 800 : 3000,
+            tracks.some((t) => t.playing) ? 80 : 3000,
         );
         return () => clearInterval(interval);
     });
@@ -476,6 +483,23 @@
                                 {track.path}
                             </p>
                         </div>
+                    </div>
+
+                    <!-- Real-time Spectrum Visualizer (per-track) -->
+                    <div class="hidden sm:flex items-end gap-px h-10 w-24 shrink-0 px-1 overflow-hidden rounded-xl bg-[var(--ui-dark)]/60 self-center">
+                        {#each (trackSpectra.get(track.id) || Array(24).fill(0)) as amp, i}
+                            {@const hue = 45 + (i / 23) * 195}
+                            <div
+                                class="flex-1 rounded-t-sm"
+                                style="
+                                    height: {track.playing ? Math.max(6, Math.min(100, amp * 420)) : 3}%;
+                                    background: hsl({hue}, 85%, 58%);
+                                    opacity: {track.playing ? Math.min(1, 0.25 + amp * 3) : 0.12};
+                                    box-shadow: {track.playing && amp > 0.02 ? `0 0 ${Math.round(amp*18+3)}px hsl(${hue},85%,58%)` : 'none'};
+                                    transition: height 80ms ease-out, opacity 80ms ease-out;
+                                "
+                            ></div>
+                        {/each}
                     </div>
 
                     <div class="flex items-center justify-end gap-2 border-t border-white/5 sm:border-0 pt-3 sm:pt-0 shrink-0">

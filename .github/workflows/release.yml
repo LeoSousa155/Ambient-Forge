@@ -10,7 +10,7 @@ jobs:
     permissions:
       contents: write
     env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE20: true
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +46,10 @@ jobs:
 
       - name: install frontend dependencies
         run: npm install
+
+      - name: Ensure build directory exists
+        run: mkdir -p build
+        shell: bash
 
       - name: Cache SvelteKit
         uses: actions/cache@v4

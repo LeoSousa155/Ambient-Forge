@@ -30,6 +30,10 @@
     // Broadcast Engine (Multi-track Streaming)
     let activeBroadcasts = new Map<string, HTMLAudioElement>();
     let acceptBroadcast = $state(true);
+    let audioUnlocked = $state(false);
+    let framesReceived = $state(0);
+    let masterBroadcastActive = $state(false); // true when Master is sending PCM, regardless of local mute
+    let masterBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
 
     async function loadCharacterData() {
         try {
@@ -78,14 +82,22 @@
     }
 
     let nextStartTimes = new Map<number, number>();
-    
-    function playStreamBuffer(trackId: number, samples: Float32Array) {
+
+    function ensureAudioContext() {
         if (!sfxContext) {
             sfxContext = new AudioContext({ sampleRate: 44100 });
             masterGain = sfxContext.createGain();
             masterGain.connect(sfxContext.destination);
         }
-        if (sfxContext.state === 'suspended') return;
+        if (sfxContext.state === 'suspended') {
+            sfxContext.resume().catch(console.warn);
+        }
+        audioUnlocked = sfxContext.state === 'running';
+    }
+    
+    function playStreamBuffer(trackId: number, samples: Float32Array) {
+        ensureAudioContext();
+        if (!sfxContext || sfxContext.state === 'suspended') return;
 
         if (samples.length === 0) return;
 
@@ -115,9 +127,18 @@
     }
 
     async function handleBinaryAudio(data: ArrayBuffer) {
-        if (!acceptBroadcast) return;
-        
         if (data.byteLength < 4) return;
+
+        // Always track Master broadcast state, even if player has muted reception
+        masterBroadcastActive = true;
+        if (masterBroadcastTimer) clearTimeout(masterBroadcastTimer);
+        masterBroadcastTimer = setTimeout(() => {
+            masterBroadcastActive = false;
+        }, 2500); // If no frame in 2.5s, assume broadcast stopped
+
+        if (!acceptBroadcast) return;
+        framesReceived++;
+
         const metadataView = new DataView(data);
         const trackId = metadataView.getUint32(0, true); // Little endian
         
@@ -218,19 +239,19 @@
             }
         };
 
-        window.addEventListener('touchstart', () => {
-            if (!sfxContext) {
-                sfxContext = new AudioContext({ sampleRate: 44100 });
-                masterGain = sfxContext.createGain();
-                masterGain.connect(sfxContext.destination);
-            }
-            if (sfxContext.state === "suspended") sfxContext.resume();
-        }, { once: true });
+        // Unlock audio on ANY first interaction (works for both desktop and mobile)
+        const unlockAudio = () => {
+            ensureAudioContext();
+        };
+        window.addEventListener('touchstart', unlockAudio, { once: true });
+        window.addEventListener('click', unlockAudio, { once: true });
+        window.addEventListener('keydown', unlockAudio, { once: true });
     });
 
     onDestroy(() => {
         if (socket) socket.close();
         if (sfxContext) sfxContext.close();
+        if (masterBroadcastTimer) clearTimeout(masterBroadcastTimer);
     });
 </script>
 
@@ -248,23 +269,45 @@
         </div>
         
         <!-- Broadcast Control -->
-        <button 
-            onclick={() => {
-                acceptBroadcast = !acceptBroadcast;
-                if (acceptBroadcast && sfxContext?.state === 'suspended') {
-                    sfxContext.resume();
-                }
-                if (!acceptBroadcast) {
-                    activeBroadcasts.forEach(a => a.pause());
-                    nextStartTimes.clear(); // Reset latency buildup
-                }
-            }}
-            class="flex items-center gap-2 px-4 py-2 rounded-2xl border {acceptBroadcast ? 'bg-[#ffcc00]/10 border-[#ffcc00]/20 text-[#ffcc00]' : 'bg-white/5 border-white/10 text-white/40'} transition-all"
-        >
-            <div class="w-1.5 h-1.5 rounded-full {acceptBroadcast ? 'bg-[#ffcc00] animate-pulse' : 'bg-white/20'}"></div>
-            <span class="text-[10px] font-black uppercase tracking-widest">{t.broadcast}</span>
-        </button>
+        <div class="flex items-center gap-2">
+            <!-- Master broadcast status pill -->
+            <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border {masterBroadcastActive ? 'bg-green-500/10 border-green-500/20 text-green-400' : 'bg-white/[0.02] border-white/5 text-white/20'}  transition-all">
+                <div class="w-1.5 h-1.5 rounded-full {masterBroadcastActive ? 'bg-green-400 animate-pulse' : 'bg-white/10'}"></div>
+                <span class="text-[9px] font-black uppercase tracking-widest">{masterBroadcastActive ? 'Mestre ON' : 'Mestre OFF'}</span>
+            </div>
+
+            <!-- Player reception toggle -->
+            <button 
+                onclick={() => {
+                    acceptBroadcast = !acceptBroadcast;
+                    if (acceptBroadcast) {
+                        ensureAudioContext();
+                    }
+                    if (!acceptBroadcast) {
+                        activeBroadcasts.forEach(a => a.pause());
+                        nextStartTimes.clear(); // Reset latency buildup
+                    }
+                }}
+                class="flex items-center gap-2 px-4 py-2 rounded-2xl border {acceptBroadcast ? 'bg-[#ffcc00]/10 border-[#ffcc00]/20 text-[#ffcc00]' : 'bg-white/5 border-white/10 text-white/40'} transition-all"
+            >
+                <div class="w-1.5 h-1.5 rounded-full {acceptBroadcast ? 'bg-[#ffcc00] animate-pulse' : 'bg-white/20'}"></div>
+                <span class="text-[10px] font-black uppercase tracking-widest">{t.broadcast}</span>
+            </button>
+        </div>
     </header>
+
+    <!-- Broadcast Waiting Banner -->
+    {#if isConnected && acceptBroadcast && framesReceived === 0}
+        <div class="mb-4 px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
+            <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                <svg class="w-4 h-4 text-white/30 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-7v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-7c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-7"></path></svg>
+            </div>
+            <div>
+                <p class="text-[9px] font-black uppercase tracking-widest text-white/30">A aguardar Mestre</p>
+                <p class="text-[8px] text-white/20 mt-0.5">O Mestre ainda não iniciou o Broadcast</p>
+            </div>
+        </div>
+    {/if}
 
     <!-- SFX Grid -->
     <div class="flex-1 overflow-y-auto space-y-4 pb-10 custom-scrollbar pr-1">
@@ -307,8 +350,10 @@
         <div class="flex flex-col">
             <span class="text-[8px] font-black uppercase tracking-[0.3em] opacity-30 mb-1">{t.active_session}</span>
             <div class="flex items-center gap-2">
-                <div class="w-1.5 h-1.5 rounded-full bg-[#ffcc00] shadow-[0_0_5px_#ffcc00]"></div>
-                <span class="text-[9px] font-black uppercase tracking-widest text-[#ffcc00]">{t.realtime_roleplay}</span>
+                <div class="w-1.5 h-1.5 rounded-full {framesReceived > 0 ? 'bg-[#22c55e] shadow-[0_0_5px_#22c55e] animate-pulse' : 'bg-[#ffcc00] shadow-[0_0_5px_#ffcc00]'}"></div>
+                <span class="text-[9px] font-black uppercase tracking-widest {framesReceived > 0 ? 'text-[#22c55e]' : 'text-[#ffcc00]'}">
+                    {framesReceived > 0 ? 'A receber áudio' : t.realtime_roleplay}
+                </span>
             </div>
         </div>
         <img src="/icon.svg" alt="" class="w-6 h-6 opacity-20 grayscale" />

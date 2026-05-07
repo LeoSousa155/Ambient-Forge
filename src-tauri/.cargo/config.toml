@@ -1,0 +1,4 @@
+[env]
+# Satisfies rust-analyzer when it doesn't run build.rs (common with tauri_macros).
+# This is a dummy value; the real OUT_DIR is set by cargo during actual builds.
+OUT_DIR = "target/debug/build/ambient-forge-placeholder/out"

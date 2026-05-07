@@ -223,7 +223,8 @@ fn get_track_status(
         Ok(serde_json::json!({
             "is_playing": status.is_playing,
             "position_ms": status.position_ms,
-            "duration_ms": status.duration_ms
+            "duration_ms": status.duration_ms,
+            "spectrum": status.spectrum
         }))
     } else {
         Ok(serde_json::json!({

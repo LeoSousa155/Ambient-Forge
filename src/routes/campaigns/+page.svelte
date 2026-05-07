@@ -5,6 +5,7 @@
     import { listen } from "@tauri-apps/api/event";
     import ConfirmationModal from "$lib/components/ConfirmationModal.svelte";
     import { t } from "$lib/i18n.svelte";
+    import { settingsStore } from "$lib/stores/settingsStore.svelte";
 
     interface Scenario {
         id: string;

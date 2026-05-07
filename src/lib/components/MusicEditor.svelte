@@ -167,7 +167,15 @@
         return () => clearInterval(interval);
     });
 
-
+    onDestroy(async () => {
+        clearInterval(interval);
+        if (isPlaying) {
+            try {
+                await invoke("stop_audio", { path: track.path, channel: track.channel });
+            } catch (e) {}
+            isPlaying = false;
+        }
+    });
 
     const tags = ["music", "ambience", "sfx"];
 </script>
@@ -289,25 +297,55 @@
                 </div>
             {:else}
                 <div class="flex flex-col items-center gap-10 py-6">
-                    <!-- Real-time Visualizer -->
-                    <div class="flex items-end gap-1.5 h-32 w-full px-4 overflow-hidden">
+                    <!-- Real-time Spectrum Visualizer (Premium) -->
+                    <div class="relative w-full rounded-2xl overflow-hidden" style="height: 9rem; background: linear-gradient(to bottom, rgba(0,0,0,0.4), rgba(0,0,0,0.15));">
+                        
+                        <!-- Subtle horizontal grid lines -->
+                        <div class="absolute inset-0 opacity-[0.06]" style="background: repeating-linear-gradient(to bottom, transparent 0%, transparent calc(25% - 1px), white calc(25% - 1px), white 25%);"></div>
+
                         {#if isSpectrumActive}
-                            {#each spectrum as amplitude, i}
-                                <div
-                                    class="flex-1 bg-[var(--text-main)] rounded-t-full transition-all duration-75"
-                                    style="height: {Math.min(100, amplitude * 350)}%; opacity: {0.4 + (i / 24) * 0.6}"
-                                ></div>
-                            {/each}
+                            <!-- Main bars (bottom-anchored, grow upward) -->
+                            <div class="absolute inset-x-2 bottom-[35%] top-2 flex items-end gap-px">
+                                {#each spectrum as amp, i}
+                                    {@const hue = 45 + (i / 23) * 195}
+                                    {@const barH = Math.max(2, Math.min(100, amp * 420))}
+                                    {@const glow = amp > 0.015 ? `0 0 ${Math.round(amp * 22 + 5)}px hsl(${hue},90%,60%), 0 0 ${Math.round(amp * 8 + 2)}px hsl(${hue},90%,80%)` : 'none'}
+                                    <div class="flex-1 min-w-0 rounded-t-sm" style="
+                                        height: {barH}%;
+                                        background: linear-gradient(to top, hsl({hue}, 90%, 38%), hsl({hue}, 85%, 65%));
+                                        box-shadow: {glow};
+                                        transition: height 65ms linear;
+                                    "></div>
+                                {/each}
+                            </div>
+
+                            <!-- Center divider line -->
+                            <div class="absolute inset-x-2 h-px bg-white/10" style="bottom: 35%;"></div>
+
+                            <!-- Reflection (bars flipped, fading out downward) -->
+                            <div class="absolute inset-x-2 flex items-start gap-px overflow-hidden" style="bottom: 0; height: 35%;">
+                                {#each spectrum as amp, i}
+                                    {@const hue = 45 + (i / 23) * 195}
+                                    {@const reflH = Math.max(1, Math.min(100, amp * 170))}
+                                    <div class="flex-1 min-w-0 rounded-b-sm" style="
+                                        height: {reflH}%;
+                                        background: linear-gradient(to bottom, hsl({hue}, 85%, 50%, 0.4), transparent);
+                                        transition: height 65ms linear;
+                                    "></div>
+                                {/each}
+                            </div>
                         {:else}
-                            <!-- Fallback visualizer -->
-                            {#each Array(24) as _, i}
-                                <div
-                                    class="flex-1 bg-[var(--text-main)]/20 rounded-t-full animate-visualizer"
-                                    style="animation-delay: {i * 0.05}s; height: {isPlaying ? '15%' : '4px'}"
-                                ></div>
-                            {/each}
+                            <!-- Idle animation -->
+                            <div class="absolute inset-x-2 bottom-[35%] top-2 flex items-end gap-px">
+                                {#each Array(24) as _, i}
+                                    <div class="flex-1 min-w-0 rounded-t-sm bg-white/10 animate-visualizer"
+                                         style="height: {isPlaying ? '12%' : '3px'}; animation-delay: {i * 0.04}s;"></div>
+                                {/each}
+                            </div>
+                            <div class="absolute inset-x-2 h-px bg-white/10" style="bottom: 35%;"></div>
                         {/if}
                     </div>
+
 
                     <div class="w-full space-y-4">
                         <div class="flex items-center gap-4">
