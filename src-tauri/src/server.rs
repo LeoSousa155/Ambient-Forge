@@ -18,13 +18,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AppState, SfxMessage};
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PlayerSfx {
     pub id: String,
     pub name: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PlayerInfo {
     pub id: String,
     pub name: String,
@@ -34,12 +34,20 @@ pub struct PlayerInfo {
 #[derive(Deserialize)]
 pub struct SyncPayload {
     pub characters: Vec<PlayerInfo>,
+    pub language: String,
+}
+
+#[derive(Serialize)]
+pub struct PlayerResponse {
+    pub character: PlayerInfo,
+    pub language: String,
 }
 
 pub struct SharedState {
     pub app_handle: tauri::AppHandle,
     pub online_characters: Mutex<HashSet<String>>,
     pub players: Mutex<HashMap<String, PlayerInfo>>,
+    pub language: Mutex<String>,
 }
 
 pub async fn start_server(app_handle: tauri::AppHandle) -> Result<u16, String> {
@@ -48,6 +56,7 @@ pub async fn start_server(app_handle: tauri::AppHandle) -> Result<u16, String> {
         app_handle: app_handle.clone(),
         online_characters: Mutex::new(HashSet::new()),
         players: Mutex::new(HashMap::new()),
+        language: Mutex::new("pt".to_string()),
     });
 
     let build_dir = {
@@ -74,6 +83,18 @@ pub async fn start_server(app_handle: tauri::AppHandle) -> Result<u16, String> {
         else if current_exe_dir.join("build").join("index.html").exists() {
             let p = current_exe_dir.join("build");
             println!("[SERVER] Found assets in executable/build folder: {:?}", p);
+            p
+        }
+        // Tentativa 4: Diretório _up_ dentro do resource dir (Tauri v2 com recursos relativos '../build')
+        else if res_dir.join("_up_").join("build").join("index.html").exists() {
+            let p = res_dir.join("_up_").join("build");
+            println!("[SERVER] Found assets in resource/_up_/build folder: {:?}", p);
+            p
+        }
+        // Tentativa 5: Diretório _up_ dentro do diretório do executável (Instaladores Windows)
+        else if current_exe_dir.join("_up_").join("build").join("index.html").exists() {
+            let p = current_exe_dir.join("_up_").join("build");
+            println!("[SERVER] Found assets in executable/_up_/build folder: {:?}", p);
             p
         }
         else {
@@ -119,9 +140,15 @@ async fn sync_handler(
     State(state): State<Arc<SharedState>>,
     Json(payload): Json<SyncPayload>,
 ) -> impl IntoResponse {
-    let mut players = state.players.lock().unwrap();
-    for player in payload.characters {
-        players.insert(player.id.clone(), player);
+    {
+        let mut players = state.players.lock().unwrap();
+        for player in payload.characters {
+            players.insert(player.id.clone(), player);
+        }
+    }
+    {
+        let mut lang = state.language.lock().unwrap();
+        *lang = payload.language;
     }
     StatusCode::OK
 }
@@ -272,10 +299,15 @@ async fn handle_socket(socket: WebSocket, state: Arc<SharedState>) {
 async fn get_player_info(
     Path(id): Path<String>,
     State(state): State<Arc<SharedState>>,
-) -> Result<Json<PlayerInfo>, StatusCode> {
+) -> Result<Json<PlayerResponse>, StatusCode> {
     let players = state.players.lock().unwrap();
+    let language = state.language.lock().unwrap().clone();
+    
     if let Some(player) = players.get(&id) {
-        Ok(Json(player.clone()))
+        Ok(Json(PlayerResponse {
+            character: player.clone(),
+            language,
+        }))
     } else {
         Err(StatusCode::NOT_FOUND)
     }
@@ -312,5 +344,62 @@ async fn serve_audio(
         }
     } else {
         Err(StatusCode::NOT_FOUND)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_player_sfx_serialization() {
+        let sfx = PlayerSfx {
+            id: "sfx_123".to_string(),
+            name: "Sword Cling".to_string(),
+        };
+        let json = serde_json::to_string(&sfx).unwrap();
+        assert_eq!(json, r#"{"id":"sfx_123","name":"Sword Cling"}"#);
+        
+        let deserialized: PlayerSfx = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, sfx);
+    }
+
+    #[test]
+    fn test_player_info_serialization() {
+        let player = PlayerInfo {
+            id: "char_99".to_string(),
+            name: "Aragorn".to_string(),
+            sfx: vec![
+                PlayerSfx { id: "sfx_1".to_string(), name: "Slash".to_string() }
+            ],
+        };
+        let json = serde_json::to_string(&player).unwrap();
+        assert!(json.contains("char_99"));
+        assert!(json.contains("Aragorn"));
+        assert!(json.contains("sfx_1"));
+        
+        let deserialized: PlayerInfo = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, player);
+    }
+
+    #[test]
+    fn test_sync_payload_deserialization() {
+        let payload_json = r#"{
+            "characters": [
+                {
+                    "id": "char_1",
+                    "name": "Gandalf",
+                    "sfx": [
+                        { "id": "spell_1", "name": "Fireball" }
+                    ]
+                }
+            ],
+            "language": "pt"
+        }"#;
+
+        let payload: SyncPayload = serde_json::from_str(payload_json).unwrap();
+        assert_eq!(payload.characters.len(), 1);
+        assert_eq!(payload.characters[0].name, "Gandalf");
+        assert_eq!(payload.characters[0].sfx[0].id, "spell_1");
     }
 }

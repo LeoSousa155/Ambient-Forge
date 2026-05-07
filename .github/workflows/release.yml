@@ -40,6 +40,9 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
+      - name: Run unit tests
+        run: cargo test
+        working-directory: ./src-tauri
 
       - name: install frontend dependencies
         run: npm install

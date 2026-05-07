@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onMount, onDestroy } from "svelte";
     import { page } from "$app/state";
+    import { t, type Language } from "$lib/i18n.svelte";
+    import { settingsStore } from "$lib/stores/settingsStore.svelte";
 
     interface Track {
         id: string;
@@ -33,7 +35,12 @@
         try {
             const res = await fetch(`/api/player/${characterId}`);
             if (res.ok) {
-                character = await res.json();
+                const data = await res.json();
+                character = data.character;
+                // Update language in settingsStore (local only, since Tauri Store won't exist in browser)
+                if (data.language) {
+                    settingsStore.setLanguage(data.language as Language);
+                }
             }
         } catch (e) {
             console.error("Failed to fetch character data:", e);
@@ -170,12 +177,12 @@
 
         socket.onclose = () => {
             isConnected = false;
-            if (!connectionError) connectionError = "Ligação encerrada pelo Mestre.";
+            if (!connectionError) connectionError = t.error_disconnected || "Ligação encerrada pelo Mestre.";
         };
 
         socket.onerror = (err) => {
             isConnected = false;
-            connectionError = "Erro de conexão: O Mestre está inacessível.";
+            connectionError = t.error_unreachable || "Erro de conexão: O Mestre está inacessível.";
             console.error("WS Error:", err);
         };
 
@@ -231,11 +238,11 @@
     <!-- Header -->
     <header class="flex items-center justify-between mb-8">
         <div>
-            <h1 class="text-2xl font-black tracking-tighter uppercase">{character?.name || "Carregando..."}</h1>
+            <h1 class="text-2xl font-black tracking-tighter uppercase">{character?.name || t.loading}</h1>
             <div class="flex items-center gap-2 mt-1">
                 <div class="w-2 h-2 rounded-full {isConnected ? 'bg-[#22c55e] shadow-[0_0_8px_#22c55e]' : (connectionError ? 'bg-orange-500' : 'bg-red-500 animate-pulse')}"></div>
                 <span class="text-[9px] font-black uppercase tracking-widest opacity-50">
-                    {connectionError || (isConnected ? 'Conectado ao Mestre' : 'Sincronizando...')}
+                    {connectionError || (isConnected ? t.online_master : t.connecting)}
                 </span>
             </div>
         </div>
@@ -255,13 +262,13 @@
             class="flex items-center gap-2 px-4 py-2 rounded-2xl border {acceptBroadcast ? 'bg-[#ffcc00]/10 border-[#ffcc00]/20 text-[#ffcc00]' : 'bg-white/5 border-white/10 text-white/40'} transition-all"
         >
             <div class="w-1.5 h-1.5 rounded-full {acceptBroadcast ? 'bg-[#ffcc00] animate-pulse' : 'bg-white/20'}"></div>
-            <span class="text-[10px] font-black uppercase tracking-widest">Broadcast</span>
+            <span class="text-[10px] font-black uppercase tracking-widest">{t.broadcast}</span>
         </button>
     </header>
 
     <!-- SFX Grid -->
     <div class="flex-1 overflow-y-auto space-y-4 pb-10 custom-scrollbar pr-1">
-        <p class="text-[10px] font-black uppercase tracking-[0.3em] opacity-30 sticky top-0 bg-[#0a0a0c]/80 backdrop-blur pb-2 z-10">Meus Efeitos Sonoros</p>
+        <p class="text-[10px] font-black uppercase tracking-[0.3em] opacity-30 sticky top-0 bg-[#0a0a0c]/80 backdrop-blur pb-2 z-10">{t.sfx}</p>
         
         <div class="grid grid-cols-1 gap-4">
             {#if character}
@@ -288,7 +295,7 @@
                 <div class="py-20 flex flex-col items-center justify-center text-center opacity-20 border-2 border-dashed border-white/10 rounded-[2.5rem]">
                     <svg class="w-12 h-12 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     <span class="text-[10px] font-black uppercase tracking-widest leading-relaxed">
-                        {character ? 'Sem comandos de áudio' : 'Conectando ao núcleo...'}
+                        {character ? t.no_sfx : t.connecting}
                     </span>
                 </div>
             {/if}
@@ -298,10 +305,10 @@
     <!-- Live Session Status -->
     <footer class="pt-6 border-t border-white/5 flex items-center justify-between">
         <div class="flex flex-col">
-            <span class="text-[8px] font-black uppercase tracking-[0.3em] opacity-30 mb-1">Status da Sessão</span>
+            <span class="text-[8px] font-black uppercase tracking-[0.3em] opacity-30 mb-1">{t.active_session}</span>
             <div class="flex items-center gap-2">
                 <div class="w-1.5 h-1.5 rounded-full bg-[#ffcc00] shadow-[0_0_5px_#ffcc00]"></div>
-                <span class="text-[9px] font-black uppercase tracking-widest text-[#ffcc00]">Roleplay em Tempo Real</span>
+                <span class="text-[9px] font-black uppercase tracking-widest text-[#ffcc00]">{t.realtime_roleplay}</span>
             </div>
         </div>
         <img src="/icon.svg" alt="" class="w-6 h-6 opacity-20 grayscale" />

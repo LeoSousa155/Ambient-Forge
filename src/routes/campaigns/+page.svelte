@@ -286,7 +286,8 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    characters: charInfos
+                    characters: charInfos,
+                    language: settingsStore.language
                 })
             });
             console.log("Sync complete for campaign:", currentCampaign.name);
@@ -690,7 +691,7 @@
             {#if !onlineCharacterIds.has(showingQrCharId)}
                 <div class="space-y-4 w-full">
                     <p class="text-[10px] font-bold text-black/30 text-center leading-relaxed">
-                        {t.scan_qr}<br/>{t.or_access}: <span class="text-black/60">http://{serverIp}:{serverPort}/player/{showingQrCharId}</span>
+                        {t.scan_qr}<br/>{t.or_access}: <span class="text-black/60 font-mono text-[11px]">http://{serverIp}:{serverPort}/player/{showingQrCharId}</span>
                     </p>
 
                     <div class="bg-zinc-50 border border-zinc-100 rounded-2xl p-4 space-y-2">
